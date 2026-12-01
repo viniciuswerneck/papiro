@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [0.5.0] - 2026-12-01
 ### Changed
 - New compact "modern TextPad" look in both themes, with all layer colors driven by the `fluent.json` tokens
 - Icon-only toolbar (16 px icons, tooltips with shortcuts); the macro record icon turns red while recording
