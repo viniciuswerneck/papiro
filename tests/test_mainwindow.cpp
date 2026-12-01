@@ -20,6 +20,8 @@
 #include <QScopedPointer>
 #include <QSettings>
 #include <QTabWidget>
+#include <QToolBar>
+#include <QToolButton>
 #include <QTemporaryDir>
 #include <QTextCursor>
 #include <QTimer>
@@ -47,6 +49,10 @@ private slots:
     void largeFileOpensInReadOnlyPreview();
     void markCleanClearsModifiedState();
     void printPreviewExpandsTokens();
+    void toolbarIsIconOnly();
+    void toolbarTooltipsShowShortcut();
+    void recordIconTurnsRedWhileRecording();
+    void iconsRetintOnThemeSwitch();
 
 private:
     QTemporaryDir m_settingsDirectory;
@@ -587,6 +593,114 @@ void TestMainWindow::printPreviewExpandsTokens()
         QStringLiteral("a.txt"), QStringLiteral("/tmp/a.txt"),
         QStringLiteral("Title"), when, 2, 7);
     QCOMPARE(expanded, QStringLiteral("a.txt|2/7|2026-10-24|${unknown}"));
+}
+
+namespace {
+
+QAction *findAction(QWidget *window, const QString &name)
+{
+    return window->findChild<QAction *>(name);
+}
+
+// True when the icon has an opaque pixel within `tolerance` of `color`.
+bool iconHasColor(const QIcon &icon, const QColor &color, int tolerance = 8)
+{
+    const QImage image = icon.pixmap(16, 16).toImage().convertToFormat(QImage::Format_ARGB32);
+    for (int y = 0; y < image.height(); ++y) {
+        for (int x = 0; x < image.width(); ++x) {
+            const QColor pixel = image.pixelColor(x, y);
+            if (pixel.alpha() < 250)
+                continue;
+            if (qAbs(pixel.red() - color.red()) <= tolerance
+                && qAbs(pixel.green() - color.green()) <= tolerance
+                && qAbs(pixel.blue() - color.blue()) <= tolerance)
+                return true;
+        }
+    }
+    return false;
+}
+
+QAction *themeAction(QWidget *window, const QString &key)
+{
+    for (QAction *action : window->findChildren<QAction *>()) {
+        if (action->data().toString() == key)
+            return action;
+    }
+    return nullptr;
+}
+
+} // namespace
+
+void TestMainWindow::toolbarIsIconOnly()
+{
+    MainWindow window;
+    auto *toolbar = window.findChild<QToolBar *>(QStringLiteral("MainToolbar"));
+    QVERIFY(toolbar);
+    QCOMPARE(toolbar->toolButtonStyle(), Qt::ToolButtonIconOnly);
+    QCOMPARE(toolbar->iconSize(), QSize(16, 16));
+
+    QStringList names;
+    for (QAction *action : toolbar->actions()) {
+        if (!action->isSeparator())
+            names << action->objectName();
+    }
+    const QStringList expected{"actionNew",  "actionOpen",        "actionSave",
+                               "actionUndo", "actionRedo",        "actionFind",
+                               "actionReplace", "actionRecordMacro", "actionStopMacro",
+                               "actionPlayMacro"};
+    QCOMPARE(names, expected);
+}
+
+void TestMainWindow::toolbarTooltipsShowShortcut()
+{
+    MainWindow window;
+    auto *toolbar = window.findChild<QToolBar *>(QStringLiteral("MainToolbar"));
+    QVERIFY(toolbar);
+    QAction *save = findAction(&window, QStringLiteral("actionSave"));
+    QVERIFY(save);
+    auto *button = qobject_cast<QToolButton *>(toolbar->widgetForAction(save));
+    QVERIFY(button);
+    QVERIFY(button->toolTip().contains(
+        QKeySequence(QKeySequence::Save).toString(QKeySequence::NativeText)));
+    QVERIFY(!button->toolTip().contains(QLatin1Char('&')));
+}
+
+void TestMainWindow::recordIconTurnsRedWhileRecording()
+{
+    MainWindow window;
+    QAction *record = findAction(&window, QStringLiteral("actionRecordMacro"));
+    QAction *stop = findAction(&window, QStringLiteral("actionStopMacro"));
+    QVERIFY(record);
+    QVERIFY(stop);
+    QVERIFY(!stop->isEnabled());
+
+    const QColor danger = Theme::tokenColor(Theme::mode(), QStringLiteral("danger"));
+    QVERIFY(!iconHasColor(record->icon(), danger));
+
+    record->trigger();
+    QVERIFY(iconHasColor(record->icon(), danger));
+    QVERIFY(stop->isEnabled());
+
+    // Red state survives a theme switch while recording.
+    themeAction(&window, QStringLiteral("dark"))->trigger();
+    QVERIFY(iconHasColor(record->icon(), Theme::tokenColor(Theme::Mode::Dark, QStringLiteral("danger"))));
+    themeAction(&window, QStringLiteral("light"))->trigger();
+
+    stop->trigger();
+    QVERIFY(!iconHasColor(record->icon(), danger));
+    QVERIFY(!stop->isEnabled());
+    QDir(MacroManager::defaultDirectory()).removeRecursively();
+}
+
+void TestMainWindow::iconsRetintOnThemeSwitch()
+{
+    MainWindow window;
+    QAction *save = findAction(&window, QStringLiteral("actionSave"));
+    QVERIFY(save);
+    themeAction(&window, QStringLiteral("dark"))->trigger();
+    QVERIFY(iconHasColor(save->icon(), Theme::tokenColor(Theme::Mode::Dark, QStringLiteral("textSecondary"))));
+    themeAction(&window, QStringLiteral("light"))->trigger();
+    QVERIFY(iconHasColor(save->icon(), Theme::tokenColor(Theme::Mode::Light, QStringLiteral("textSecondary"))));
 }
 
 QTEST_MAIN(TestMainWindow)

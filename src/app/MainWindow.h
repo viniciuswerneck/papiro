@@ -150,6 +150,7 @@ private:
     void refreshTabTitle(Document *document);
     void applySettings();
     void applyFluentStyle();
+    void refreshIcons();
     void setupFluentTitleBar();
     void saveSettings();
     void restoreSession();
@@ -205,6 +206,9 @@ private:
     QActionGroup *m_eolGroup = nullptr;
     QList<QAction *> m_recentActions;
 
+    QAction *m_newAction = nullptr;
+    QAction *m_openAction = nullptr;
+    QAction *m_replaceAction = nullptr;
     QAction *m_saveAction = nullptr;
     QAction *m_saveAsAction = nullptr;
     QAction *m_saveAllAction = nullptr;

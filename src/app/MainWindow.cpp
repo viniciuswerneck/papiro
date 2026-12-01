@@ -79,14 +79,6 @@
 namespace papiro {
 namespace {
 
-QIcon themedIcon(const QString &themeName, QStyle::StandardPixmap fallback, QWidget *widget)
-{
-    const QIcon icon = QIcon::fromTheme(themeName);
-    if (!icon.isNull())
-        return icon;
-    return widget->style()->standardIcon(fallback);
-}
-
 QString displayPath(const QString &path)
 {
     const QFileInfo info(path);
@@ -247,18 +239,16 @@ void MainWindow::createActions()
         return action;
     };
 
-    auto *newAction = makeAction(tr("&New"), QKeySequence::New,
-                                 themedIcon(QStringLiteral("document-new"), QStyle::SP_FileIcon,
-                                            this));
-    newAction->setShortcut(QKeySequence::New);
-    connect(newAction, &QAction::triggered, this, &MainWindow::newDocument);
+    m_newAction = makeAction(tr("&New"), QKeySequence::New);
+    m_newAction->setObjectName(QStringLiteral("actionNew"));
+    connect(m_newAction, &QAction::triggered, this, &MainWindow::newDocument);
 
-    auto *openAction = makeAction(tr("&Open..."), QKeySequence::Open,
-                                  style()->standardIcon(QStyle::SP_DirOpenIcon));
-    connect(openAction, &QAction::triggered, this, &MainWindow::openFiles);
+    m_openAction = makeAction(tr("&Open..."), QKeySequence::Open);
+    m_openAction->setObjectName(QStringLiteral("actionOpen"));
+    connect(m_openAction, &QAction::triggered, this, &MainWindow::openFiles);
 
-    m_saveAction = makeAction(tr("&Save"), QKeySequence::Save,
-                              style()->standardIcon(QStyle::SP_DriveFDIcon));
+    m_saveAction = makeAction(tr("&Save"), QKeySequence::Save);
+    m_saveAction->setObjectName(QStringLiteral("actionSave"));
     connect(m_saveAction, &QAction::triggered, this, &MainWindow::saveCurrentDocument);
 
     m_saveAsAction = makeAction(tr("Save &As..."), QKeySequence::SaveAs);
@@ -277,36 +267,33 @@ void MainWindow::createActions()
     auto *exitAction = makeAction(tr("E&xit"), QKeySequence::Quit);
     connect(exitAction, &QAction::triggered, this, &QWidget::close);
 
-    m_undoAction = makeAction(tr("&Undo"), QKeySequence::Undo,
-                              themedIcon(QStringLiteral("edit-undo"), QStyle::SP_ArrowBack, this));
+    m_undoAction = makeAction(tr("&Undo"), QKeySequence::Undo);
+    m_undoAction->setObjectName(QStringLiteral("actionUndo"));
     connect(m_undoAction, &QAction::triggered, this, [this] {
         if (auto *document = currentDocument())
             document->editor()->undo();
     });
 
-    m_redoAction = makeAction(tr("&Redo"), QKeySequence::Redo,
-                              themedIcon(QStringLiteral("edit-redo"), QStyle::SP_ArrowForward, this));
+    m_redoAction = makeAction(tr("&Redo"), QKeySequence::Redo);
+    m_redoAction->setObjectName(QStringLiteral("actionRedo"));
     connect(m_redoAction, &QAction::triggered, this, [this] {
         if (auto *document = currentDocument())
             document->editor()->redo();
     });
 
-    m_cutAction = makeAction(tr("Cu&t"), QKeySequence::Cut,
-                             themedIcon(QStringLiteral("edit-cut"), QStyle::SP_ArrowUp, this));
+    m_cutAction = makeAction(tr("Cu&t"), QKeySequence::Cut);
     connect(m_cutAction, &QAction::triggered, this, [this] {
         if (auto *document = currentDocument())
             document->editor()->cutSelection();
     });
 
-    m_copyAction = makeAction(tr("&Copy"), QKeySequence::Copy,
-                              themedIcon(QStringLiteral("edit-copy"), QStyle::SP_FileIcon, this));
+    m_copyAction = makeAction(tr("&Copy"), QKeySequence::Copy);
     connect(m_copyAction, &QAction::triggered, this, [this] {
         if (auto *document = currentDocument())
             document->editor()->copySelection();
     });
 
-    m_pasteAction = makeAction(tr("&Paste"), QKeySequence::Paste,
-                               themedIcon(QStringLiteral("edit-paste"), QStyle::SP_ArrowDown, this));
+    m_pasteAction = makeAction(tr("&Paste"), QKeySequence::Paste);
     connect(m_pasteAction, &QAction::triggered, this, [this] {
         if (auto *document = currentDocument())
             document->editor()->pasteSelection();
@@ -334,9 +321,8 @@ void MainWindow::createActions()
     auto *gotoAction = makeAction(tr("&Go to Line..."), QKeySequence(Qt::CTRL | Qt::Key_G));
     connect(gotoAction, &QAction::triggered, this, &MainWindow::goToLine);
 
-    m_findAction = makeAction(tr("&Find / Replace..."), QKeySequence::Find,
-                              themedIcon(QStringLiteral("edit-find"), QStyle::SP_FileDialogContentsView,
-                                         this));
+    m_findAction = makeAction(tr("&Find / Replace..."), QKeySequence::Find);
+    m_findAction->setObjectName(QStringLiteral("actionFind"));
     connect(m_findAction, &QAction::triggered, this, &MainWindow::showFindReplace);
 
     m_findNextAction = makeAction(tr("Find &Next"), QKeySequence(Qt::Key_F3));
@@ -346,8 +332,9 @@ void MainWindow::createActions()
                                       QKeySequence(Qt::SHIFT | Qt::Key_F3));
     connect(m_findPreviousAction, &QAction::triggered, this, &MainWindow::findPrevious);
 
-    auto *replaceAction = makeAction(tr("&Replace..."), QKeySequence(Qt::CTRL | Qt::Key_H));
-    connect(replaceAction, &QAction::triggered, this, &MainWindow::showFindReplace);
+    m_replaceAction = makeAction(tr("&Replace..."), QKeySequence(Qt::CTRL | Qt::Key_H));
+    m_replaceAction->setObjectName(QStringLiteral("actionReplace"));
+    connect(m_replaceAction, &QAction::triggered, this, &MainWindow::showFindReplace);
 
     m_preferencesAction = makeAction(tr("&Preferences..."),
                                      QKeySequence(Qt::CTRL | Qt::Key_Comma));
@@ -461,15 +448,18 @@ void MainWindow::createActions()
 
     // Macro actions
     m_recordMacroAction = makeAction(tr("Start &Recording"), QKeySequence(Qt::CTRL | Qt::Key_F9));
+    m_recordMacroAction->setObjectName(QStringLiteral("actionRecordMacro"));
     m_recordMacroAction->setShortcutVisibleInContextMenu(true);
     connect(m_recordMacroAction, &QAction::triggered, this, &MainWindow::startMacroRecording);
 
     m_stopRecordMacroAction = makeAction(tr("Stop Recording"), QKeySequence(Qt::CTRL | Qt::Key_F10));
+    m_stopRecordMacroAction->setObjectName(QStringLiteral("actionStopMacro"));
     m_stopRecordMacroAction->setEnabled(false);
     m_stopRecordMacroAction->setShortcutVisibleInContextMenu(true);
     connect(m_stopRecordMacroAction, &QAction::triggered, this, &MainWindow::stopMacroRecording);
 
     m_playMacroAction = makeAction(tr("&Play Macro"), QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_F9));
+    m_playMacroAction->setObjectName(QStringLiteral("actionPlayMacro"));
     m_playMacroAction->setShortcutVisibleInContextMenu(true);
     connect(m_playMacroAction, &QAction::triggered, this, &MainWindow::playMacro);
 
@@ -603,8 +593,8 @@ void MainWindow::createActions()
 
     // File
     auto *fileMenu = menuBar()->addMenu(tr("&File"));
-    fileMenu->addAction(newAction);
-    fileMenu->addAction(openAction);
+    fileMenu->addAction(m_newAction);
+    fileMenu->addAction(m_openAction);
     fileMenu->addAction(m_openFolderAction);
     m_recentMenu = fileMenu->addMenu(tr("Open &Recent"));
     m_workspaceMenu = fileMenu->addMenu(tr("Recent &Workspaces"));
@@ -648,7 +638,7 @@ void MainWindow::createActions()
     searchMenu->addAction(m_findAction);
     searchMenu->addAction(m_findNextAction);
     searchMenu->addAction(m_findPreviousAction);
-    searchMenu->addAction(replaceAction);
+    searchMenu->addAction(m_replaceAction);
 
     // Document
     auto *documentMenu = menuBar()->addMenu(tr("&Document"));
@@ -768,18 +758,33 @@ void MainWindow::createActions()
     auto *toolbar = addToolBar(tr("Main"));
     toolbar->setObjectName(QStringLiteral("MainToolbar"));
     toolbar->setMovable(false);
-    toolbar->addAction(newAction);
-    toolbar->addAction(openAction);
+    toolbar->setToolButtonStyle(Qt::ToolButtonIconOnly);
+    toolbar->setIconSize(QSize(16, 16));
+    toolbar->addAction(m_newAction);
+    toolbar->addAction(m_openAction);
     toolbar->addAction(m_saveAction);
     toolbar->addSeparator();
     toolbar->addAction(m_undoAction);
     toolbar->addAction(m_redoAction);
     toolbar->addSeparator();
     toolbar->addAction(m_findAction);
+    toolbar->addAction(m_replaceAction);
     toolbar->addSeparator();
     toolbar->addAction(m_recordMacroAction);
     toolbar->addAction(m_stopRecordMacroAction);
     toolbar->addAction(m_playMacroAction);
+
+    // Tooltips: "Text (Shortcut)" with mnemonic ampersands stripped.
+    for (QAction *action : toolbar->actions()) {
+        if (action->isSeparator())
+            continue;
+        QString text = action->text();
+        text.remove(QLatin1Char('&'));
+        const QString shortcut = action->shortcut().toString(QKeySequence::NativeText);
+        action->setToolTip(shortcut.isEmpty() ? text : QStringLiteral("%1 (%2)").arg(text, shortcut));
+    }
+
+    refreshIcons();
 }
 
 void MainWindow::createStatusBar()
@@ -2606,6 +2611,7 @@ void MainWindow::startMacroRecording()
         m_recordMacroAction->setEnabled(false);
         m_stopRecordMacroAction->setEnabled(true);
         m_playMacroAction->setEnabled(false);
+        refreshIcons();
         statusBar()->showMessage(tr("Macro recording started..."), 3000);
     }
 }
@@ -2619,6 +2625,7 @@ void MainWindow::stopMacroRecording()
     m_recordMacroAction->setEnabled(true);
     m_stopRecordMacroAction->setEnabled(false);
     m_playMacroAction->setEnabled(true);
+    refreshIcons();
 
     if (macro && !macro->actions().isEmpty()) {
         const bool saved = m_macroManager->saveToDirectory(MacroManager::defaultDirectory());
@@ -3394,6 +3401,7 @@ void MainWindow::setTheme(const QString &key)
 {
     const Theme::Mode mode = Theme::fromKey(key);
     Theme::apply(mode);
+    refreshIcons();
 
     QSettings settings;
     settings.setValue(QStringLiteral("ui/theme"), Theme::key(mode));
@@ -3407,6 +3415,29 @@ void MainWindow::setTheme(const QString &key)
     for (QWidget *widget : QApplication::allWidgets())
         widget->update();
     updateStatus();
+}
+
+void MainWindow::refreshIcons()
+{
+    if (!m_newAction)
+        return;
+    const bool recording = m_macroManager && m_macroManager->recordingMacro();
+    const QColor danger = Theme::tokenColor(Theme::mode(), QStringLiteral("danger"));
+
+    m_newAction->setIcon(Theme::icon(QStringLiteral("file-plus")));
+    m_openAction->setIcon(Theme::icon(QStringLiteral("folder-open")));
+    m_saveAction->setIcon(Theme::icon(QStringLiteral("save")));
+    m_undoAction->setIcon(Theme::icon(QStringLiteral("undo-2")));
+    m_redoAction->setIcon(Theme::icon(QStringLiteral("redo-2")));
+    m_cutAction->setIcon(Theme::icon(QStringLiteral("scissors")));
+    m_copyAction->setIcon(Theme::icon(QStringLiteral("copy")));
+    m_pasteAction->setIcon(Theme::icon(QStringLiteral("clipboard-paste")));
+    m_findAction->setIcon(Theme::icon(QStringLiteral("search")));
+    m_replaceAction->setIcon(Theme::icon(QStringLiteral("replace")));
+    m_recordMacroAction->setIcon(recording ? Theme::icon(QStringLiteral("circle"), danger)
+                                           : Theme::icon(QStringLiteral("circle")));
+    m_stopRecordMacroAction->setIcon(Theme::icon(QStringLiteral("square")));
+    m_playMacroAction->setIcon(Theme::icon(QStringLiteral("play")));
 }
 
 void MainWindow::applyFluentStyle()
@@ -3424,8 +3455,8 @@ void MainWindow::applyFluentStyle()
     // Configure main toolbar
     auto *mainToolbar = findChild<QToolBar *>(QStringLiteral("MainToolbar"));
     if (mainToolbar) {
-        mainToolbar->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-        mainToolbar->setIconSize(QSize(18, 18));
+        mainToolbar->setToolButtonStyle(Qt::ToolButtonIconOnly);
+        mainToolbar->setIconSize(QSize(16, 16));
         mainToolbar->setMovable(false);
     }
 
