@@ -27,59 +27,38 @@ MainWindow {
    TAB WIDGET & TAB BAR (Fluent Style)
    ------------------------------------------------------------------------ */
 QTabWidget::pane {
-    border: 1px solid @border;
-    border-radius: 0 0 8px 8px;
+    border: none;
     background-color: @editor;
-    margin-top: -1px;
 }
 
 QTabBar {
     qproperty-drawBase: 0;
-    background: transparent;
+    background: @chrome;
 }
 
 QTabBar::tab {
-    min-width: 120px;
-    height: 36px;
-    padding: 0 16px;
-    margin: 4px 4px 0 4px;
-    border-radius: 6px 6px 0 0;
-    background-color: transparent;
-    color: @textPrimary;
-    font-weight: 500;
-    font-size: 14px;
+    min-width: 80px;
+    max-width: 240px;
+    height: 34px;
+    padding: 0 12px;
+    margin: 0;
+    border: none;
+    border-top: 2px solid transparent;
+    border-right: 1px solid @divider;
+    border-radius: 0;
+    background-color: @chrome;
+    color: @textSecondary;
+    font-size: 13px;
 }
 
 QTabBar::tab:selected {
     background-color: @editor;
-    border-bottom: 2px solid @accent;
-    color: @accentText;
+    border-top: 2px solid @accent;
+    color: @textPrimary;
 }
 
 QTabBar::tab:hover:!selected {
     background-color: @raised;
-}
-
-QTabBar::tab:!selected {
-    margin-top: 4px;
-}
-
-QTabBar::close-button {
-    /* Using standard close button from style */
-    width: 16px;
-    height: 16px;
-    border-radius: 4px;
-    margin: 4px;
-    background: transparent;
-    image: url(:/icons/close.svg);
-}
-
-QTabBar::close-button:hover {
-    background-color: @hover;
-}
-
-QTabBar::close-button:pressed {
-    background-color: @pressed;
 }
 
 /* Tab bar scroll buttons */
@@ -991,16 +970,6 @@ QTableView:focus {
 
 [theme="dark"] QProgressBar {
     background-color: @editor;
-}
-
-[theme="dark"] QTabBar::tab {
-    color: @textSecondary;
-}
-
-[theme="dark"] QTabBar::close-button {
-    /* QSS `color` does not affect SVG `currentColor`, so use a white icon
-       variant explicitly; otherwise the dark cross is invisible on the tab. */
-    image: url(:/icons/close-dark.svg);
 }
 
 [theme="dark"] QMenuBar::item:selected {

@@ -4,6 +4,7 @@
 #include "ui/FindReplaceDialog.h"
 #include "ui/PreferencesDialog.h"
 #include "ui/PrintPreviewDialog.h"
+#include "ui/TabCloseButton.h"
 #include "ui/Theme.h"
 
 #include <QAction>
@@ -19,6 +20,7 @@
 #include <QPushButton>
 #include <QScopedPointer>
 #include <QSettings>
+#include <QTabBar>
 #include <QTabWidget>
 #include <QToolBar>
 #include <QToolButton>
@@ -53,6 +55,10 @@ private slots:
     void toolbarTooltipsShowShortcut();
     void recordIconTurnsRedWhileRecording();
     void iconsRetintOnThemeSwitch();
+    void tabTextHasNoAsterisk();
+    void tabButtonShowsModified();
+    void tabCloseButtonCloses();
+    void longTabNamesElide();
 
 private:
     QTemporaryDir m_settingsDirectory;
@@ -701,6 +707,92 @@ void TestMainWindow::iconsRetintOnThemeSwitch()
     QVERIFY(iconHasColor(save->icon(), Theme::tokenColor(Theme::Mode::Dark, QStringLiteral("textSecondary"))));
     themeAction(&window, QStringLiteral("light"))->trigger();
     QVERIFY(iconHasColor(save->icon(), Theme::tokenColor(Theme::Mode::Light, QStringLiteral("textSecondary"))));
+}
+
+void TestMainWindow::tabTextHasNoAsterisk()
+{
+    MainWindow window;
+    window.show();
+    window.newDocument();
+    auto *tabs = window.findChild<QTabWidget *>();
+    QVERIFY(tabs);
+    auto *document = qobject_cast<Document *>(tabs->currentWidget());
+    QVERIFY(document);
+    document->editor()->insertPlainText("x");
+    QVERIFY(document->isModified());
+    QVERIFY(!tabs->tabText(tabs->currentIndex()).contains(QLatin1Char('*')));
+    QVERIFY(window.windowTitle().contains(QLatin1Char('*')));
+}
+
+void TestMainWindow::tabButtonShowsModified()
+{
+    MainWindow window;
+    window.show();
+    window.newDocument();
+    auto *tabs = window.findChild<QTabWidget *>();
+    QVERIFY(tabs);
+    const int index = tabs->currentIndex();
+    auto *document = qobject_cast<Document *>(tabs->currentWidget());
+    auto *button = qobject_cast<TabCloseButton *>(tabs->tabBar()->tabButton(index, QTabBar::RightSide));
+    QVERIFY(button);
+    QVERIFY(!button->isModified());
+    document->editor()->insertPlainText("x");
+    QVERIFY(button->isModified());
+    document->setModified(false);
+    QVERIFY(!button->isModified());
+}
+
+void TestMainWindow::tabCloseButtonCloses()
+{
+    MainWindow window;
+    window.show();
+    auto *tabs = window.findChild<QTabWidget *>();
+    QVERIFY(tabs);
+    window.newDocument();
+    window.newDocument();
+    const int before = tabs->count();
+    auto *button = qobject_cast<TabCloseButton *>(tabs->tabBar()->tabButton(0, QTabBar::RightSide));
+    QVERIFY(button);
+    button->click();
+    QCOMPARE(tabs->count(), before - 1);
+}
+
+void TestMainWindow::longTabNamesElide()
+{
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    MainWindow window;
+    window.resize(1000, 600);
+    window.show();
+    auto *tabs = window.findChild<QTabWidget *>();
+    QVERIFY(tabs);
+    for (int i = 0; i < 20; ++i) {
+        const QString name = QString::number(i).rightJustified(2, QLatin1Char('0'))
+                             + QString(78, QLatin1Char('a')) + QStringLiteral(".txt");
+        const QString path = directory.filePath(name);
+        QFile file(path);
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        file.write("x\n");
+        file.close();
+        window.openFile(path);
+    }
+    QCOMPARE(tabs->count(), 20);
+    QTabBar *bar = tabs->tabBar();
+    int checked = 0;
+    for (int i = 0; i < bar->count(); ++i) {
+        const QRect rect = bar->tabRect(i);
+        QVERIFY(rect.width() <= 240);
+        auto *button = bar->tabButton(i, QTabBar::RightSide);
+        QVERIFY(button);
+        if (!bar->rect().intersects(rect))
+            continue;
+        QVERIFY2(rect.contains(button->geometry()),
+                 qPrintable(QStringLiteral("tab %1 rect %2,%3 %4x%5 button %6,%7 %8x%9")
+                                .arg(i).arg(rect.x()).arg(rect.y()).arg(rect.width()).arg(rect.height())
+                                .arg(button->x()).arg(button->y()).arg(button->width()).arg(button->height())));
+        ++checked;
+    }
+    QVERIFY(checked > 0);
 }
 
 QTEST_MAIN(TestMainWindow)

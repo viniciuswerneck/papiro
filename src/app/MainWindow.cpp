@@ -16,6 +16,7 @@
 #include "ui/DiffDialog.h"
 #include "ui/SplitView.h"
 #include "ui/MacroManagerDialog.h"
+#include "ui/TabCloseButton.h"
 #include "ui/Theme.h"
 #include "ui/PreferencesDialog.h"
 #include "ui/PrintPreviewDialog.h"
@@ -117,14 +118,15 @@ MainWindow::MainWindow(QWidget *parent)
 {
     SyntaxRepository::instance().load();
     setAcceptDrops(true);
-    m_tabs->setTabsClosable(true);
+    m_tabs->setTabsClosable(false);
+    m_tabs->tabBar()->setElideMode(Qt::ElideRight);
+    m_tabs->tabBar()->setExpanding(false);
     m_tabs->setMovable(true);
     m_tabs->setDocumentMode(true);
     setCentralWidget(m_tabs);
     m_tabs->tabBar()->setAcceptDrops(true);
     m_tabs->tabBar()->installEventFilter(this);
 
-    connect(m_tabs, &QTabWidget::tabCloseRequested, this, &MainWindow::closeTab);
     connect(m_tabs, &QTabWidget::currentChanged, this, [this] {
         updateWindowTitle();
         updateStatus();
@@ -826,6 +828,17 @@ Document *MainWindow::addDocument()
 {
     auto *document = new Document(m_tabs);
     const int index = m_tabs->addTab(document, document->displayName());
+    auto *closeButton = new TabCloseButton(m_tabs->tabBar());
+    m_tabs->tabBar()->setTabButton(index, QTabBar::RightSide, closeButton);
+    connect(closeButton, &QAbstractButton::clicked, this, [this, closeButton] {
+        // Resolve the index at click time: tabs can be reordered by dragging.
+        for (int i = 0; i < m_tabs->count(); ++i) {
+            if (m_tabs->tabBar()->tabButton(i, QTabBar::RightSide) == closeButton) {
+                closeTab(i);
+                return;
+            }
+        }
+    });
     m_tabs->setCurrentIndex(index);
 
     Editor *editor = document->editor();
@@ -980,9 +993,10 @@ void MainWindow::refreshTabTitle(Document *document)
     const int index = m_tabs->indexOf(document);
     if (index < 0)
         return;
-    const QString title = document->displayName() + (document->isModified() ? QStringLiteral(" *")
-                                                                           : QString());
-    m_tabs->setTabText(index, title);
+    m_tabs->setTabText(index, document->displayName());
+    if (auto *button = qobject_cast<TabCloseButton *>(
+            m_tabs->tabBar()->tabButton(index, QTabBar::RightSide)))
+        button->setModified(document->isModified());
     m_tabs->setTabToolTip(index, document->filePath().isEmpty()
                                    ? tr("Not saved yet")
                                    : QDir::toNativeSeparators(document->filePath()));

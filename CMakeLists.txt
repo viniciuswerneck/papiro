@@ -79,6 +79,7 @@ set(PAPIRO_APP_SOURCES
     src/ui/Theme.cpp
     src/ui/FileExplorerWidget.cpp
     src/ui/FluentTitleBar.cpp
+    src/ui/TabCloseButton.cpp
 )
 
 qt_add_executable(Papiro WIN32 MACOSX_BUNDLE
