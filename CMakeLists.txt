@@ -112,6 +112,14 @@ function(papiro_add_theme_resources target)
             ${CMAKE_CURRENT_SOURCE_DIR}/resources/themes/fluent.json
             ${CMAKE_CURRENT_SOURCE_DIR}/resources/themes/fluent.qss
     )
+
+    file(GLOB PAPIRO_UI_ICONS CONFIGURE_DEPENDS
+         ${CMAKE_CURRENT_SOURCE_DIR}/resources/icons/ui/*.svg)
+    qt_add_resources(${target} "ui_icons"
+        PREFIX "/icons/ui"
+        BASE "${CMAKE_CURRENT_SOURCE_DIR}/resources/icons/ui"
+        FILES ${PAPIRO_UI_ICONS}
+    )
 endfunction()
 papiro_add_theme_resources(Papiro)
 

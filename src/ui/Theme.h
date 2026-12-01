@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QColor>
+#include <QIcon>
 #include <QPalette>
 #include <QString>
 #include <QJsonObject>
@@ -61,6 +62,15 @@ QString fluentQSS(Mode mode);
 
 /*! Color token `<mode>.color.<name>` from fluent.json; invalid if missing. */
 QColor tokenColor(Mode mode, const QString &name);
+
+/*! Lucide icon `:/icons/ui/<name>.svg` tinted with the current mode's text
+ *  tokens (Normal/Off: textSecondary, Active: textPrimary, Disabled:
+ *  textDisabled). Renders at any size/DPR. Null icon if the file is missing.
+ *  Call again after a theme change to retint. */
+QIcon icon(const QString &name);
+
+/*! Same icon with a fixed \a color in every state. */
+QIcon icon(const QString &name, const QColor &color);
 
 /*! Replaces every `@name` in \a qss with the mode's token color (#rrggbb).
  *  Unknown names are left untouched. */

@@ -6,6 +6,10 @@
 #include <QJsonObject>
 #include <QDir>
 #include <QRegularExpression>
+#include <QIconEngine>
+#include <QPainter>
+#include <QPixmap>
+#include <QSvgRenderer>
 
 namespace papiro {
 namespace Theme {
@@ -217,6 +221,76 @@ QColor tokenColor(Mode mode, const QString &name)
         return QColor();
     }
     return QColor(value.toString());
+}
+
+namespace {
+
+class SvgIconEngine : public QIconEngine
+{
+public:
+    SvgIconEngine(QByteArray svg, QColor normal, QColor active, QColor disabled)
+        : m_svg(std::move(svg)), m_normal(normal), m_active(active), m_disabled(disabled)
+    {
+    }
+
+    void paint(QPainter *painter, const QRect &rect, QIcon::Mode mode, QIcon::State state) override
+    {
+        const qreal dpr = painter->device() ? painter->device()->devicePixelRatio() : 1.0;
+        painter->drawPixmap(rect, pixmap(rect.size() * dpr, mode, state));
+    }
+
+    QPixmap pixmap(const QSize &size, QIcon::Mode mode, QIcon::State) override
+    {
+        if (size.isEmpty()) {
+            return QPixmap();
+        }
+        QColor color = m_normal;
+        if (mode == QIcon::Disabled) {
+            color = m_disabled;
+        } else if (mode == QIcon::Active || mode == QIcon::Selected) {
+            color = m_active;
+        }
+        QByteArray data = m_svg;
+        data.replace("currentColor", color.name(QColor::HexRgb).toUtf8());
+        QSvgRenderer renderer(data);
+        QPixmap pm(size);
+        pm.fill(Qt::transparent);
+        QPainter p(&pm);
+        p.setRenderHint(QPainter::Antialiasing);
+        renderer.render(&p, QRectF(QPointF(0, 0), QSizeF(size)));
+        return pm;
+    }
+
+    QIconEngine *clone() const override { return new SvgIconEngine(*this); }
+
+private:
+    QByteArray m_svg;
+    QColor m_normal, m_active, m_disabled;
+};
+
+QIcon makeIcon(const QString &name, const QColor *fixed)
+{
+    QFile f(QStringLiteral(":/icons/ui/%1.svg").arg(name));
+    if (!f.open(QIODevice::ReadOnly)) {
+        return QIcon();
+    }
+    const Mode m = mode();
+    const QColor normal = fixed ? *fixed : tokenColor(m, QStringLiteral("textSecondary"));
+    const QColor active = fixed ? *fixed : tokenColor(m, QStringLiteral("textPrimary"));
+    const QColor disabled = fixed ? *fixed : tokenColor(m, QStringLiteral("textDisabled"));
+    return QIcon(new SvgIconEngine(f.readAll(), normal, active, disabled));
+}
+
+} // namespace
+
+QIcon icon(const QString &name)
+{
+    return makeIcon(name, nullptr);
+}
+
+QIcon icon(const QString &name, const QColor &color)
+{
+    return makeIcon(name, &color);
 }
 
 QString resolveTokens(const QString &qss, Mode mode)
