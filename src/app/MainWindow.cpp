@@ -2834,11 +2834,25 @@ void MainWindow::unregisterAllCustomShortcuts()
 // Clip Library
 // ---------------------------------------------------------------------------
 
+namespace {
+
+// Dock headers are drawn in small caps style (uppercase), while the View menu
+// toggle keeps the normal title. QDockWidget copies its window title into the
+// toggle action on every title change, so set the action text afterwards.
+void setDockTitle(QDockWidget *dock, const QString &title)
+{
+    dock->setWindowTitle(title.toUpper());
+    dock->toggleViewAction()->setText(title);
+}
+
+} // namespace
+
 void MainWindow::createDockWidgets()
 {
     // File explorer on the left.
     m_fileExplorer = new FileExplorerWidget(this);
-    m_fileExplorerDock = new QDockWidget(tr("File Explorer"), this);
+    m_fileExplorerDock = new QDockWidget(this);
+    setDockTitle(m_fileExplorerDock, tr("File Explorer"));
     m_fileExplorerDock->setObjectName(QStringLiteral("FileExplorerDock"));
     m_fileExplorerDock->setWidget(m_fileExplorer);
     m_fileExplorerDock->setAllowedAreas(Qt::LeftDockWidgetArea | Qt::RightDockWidgetArea);
@@ -2865,6 +2879,7 @@ void MainWindow::createDockWidgets()
     // Output pane for external tools.
     m_outputView = new QTextBrowser(this);
     m_outputView->setReadOnly(true);
+    m_outputView->setFrameShape(QFrame::NoFrame);
     m_outputView->setLineWrapMode(QTextEdit::NoWrap);
     m_outputView->setOpenLinks(false); // We handle anchorClicked ourselves
     QFont outputFont = QFontDatabase::systemFont(QFontDatabase::FixedFont);
@@ -2903,7 +2918,8 @@ void MainWindow::createDockWidgets()
         }
     });
 
-    m_outputDock = new QDockWidget(tr("Output"), this);
+    m_outputDock = new QDockWidget(this);
+    setDockTitle(m_outputDock, tr("Output"));
     m_outputDock->setObjectName(QStringLiteral("OutputDock"));
     m_outputDock->setWidget(m_outputView);
     m_outputDock->setAllowedAreas(Qt::BottomDockWidgetArea | Qt::TopDockWidgetArea);
@@ -2919,6 +2935,7 @@ void MainWindow::createDockWidgets()
     // Search results pane, sharing the bottom area with the output pane.
     m_searchResultsView = new QTreeWidget(this);
     m_searchResultsView->setObjectName(QStringLiteral("SearchResultsView"));
+    m_searchResultsView->setFrameShape(QFrame::NoFrame);
     m_searchResultsView->setColumnCount(3);
     m_searchResultsView->setHeaderLabels({tr("Line"), tr("Col"), tr("Text")});
     m_searchResultsView->setRootIsDecorated(true);
@@ -2927,7 +2944,8 @@ void MainWindow::createDockWidgets()
     m_searchResultsView->setSelectionMode(QAbstractItemView::SingleSelection);
     m_searchResultsView->header()->setStretchLastSection(true);
 
-    m_searchResultsDock = new QDockWidget(tr("Search Results"), this);
+    m_searchResultsDock = new QDockWidget(this);
+    setDockTitle(m_searchResultsDock, tr("Search Results"));
     m_searchResultsDock->setObjectName(QStringLiteral("SearchResultsDock"));
     m_searchResultsDock->setWidget(m_searchResultsView);
     m_searchResultsDock->setAllowedAreas(Qt::BottomDockWidgetArea | Qt::TopDockWidgetArea);
@@ -2946,7 +2964,8 @@ void MainWindow::createDockWidgets()
     m_clipLibraryWidget = new ClipLibraryWidget(m_clipLibrary, this);
     m_clipLibraryWidget->setEditor(currentEditor());
 
-    m_clipLibraryDock = new QDockWidget(tr("Clip Library"), this);
+    m_clipLibraryDock = new QDockWidget(this);
+    setDockTitle(m_clipLibraryDock, tr("Clip Library"));
     m_clipLibraryDock->setObjectName(QStringLiteral("ClipLibraryDock"));
     m_clipLibraryDock->setWidget(m_clipLibraryWidget);
     m_clipLibraryDock->setAllowedAreas(Qt::LeftDockWidgetArea | Qt::RightDockWidgetArea);

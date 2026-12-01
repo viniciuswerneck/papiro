@@ -284,15 +284,75 @@ QToolButton#statusEol::menu-indicator {
    ------------------------------------------------------------------------ */
 QDockWidget {
     font-weight: 600;
-    font-size: 13px;
+    font-size: 11px;
     color: @textSecondary;
-    background-color: transparent;
+    background-color: @chrome;
 }
 
 QDockWidget::title {
     padding: 6px 12px;
-    background-color: transparent;
-    border-bottom: 1px solid @border;
+    background-color: @chrome;
+    border: none;
+}
+
+QDockWidget > QWidget {
+    background-color: @chrome;
+}
+
+/* Views inside docks: no frame, same layer as the dock. */
+QDockWidget QTreeView,
+QDockWidget QListView,
+QDockWidget QTreeWidget,
+QDockWidget QTextBrowser,
+QDockWidget QPlainTextEdit {
+    border: none;
+    border-radius: 0;
+    background-color: @chrome;
+    color: @textPrimary;
+    font-size: 13px;
+}
+
+QDockWidget QTreeView:focus,
+QDockWidget QListView:focus,
+QDockWidget QTreeWidget:focus,
+QDockWidget QTextBrowser:focus,
+QDockWidget QPlainTextEdit:focus {
+    border: none;
+}
+
+QDockWidget QTreeView::item,
+QDockWidget QListView::item,
+QDockWidget QTreeWidget::item {
+    padding: 2px 4px;
+    border-radius: 0;
+}
+
+/* Dock search / filter inputs: compact, editor layer, accent on focus. */
+QDockWidget QLineEdit,
+QDockWidget QComboBox {
+    min-height: 26px;
+    max-height: 26px;
+    padding: 0 8px;
+    border: 1px solid @divider;
+    border-radius: 2px;
+    background-color: @editor;
+    color: @textPrimary;
+    font-size: 13px;
+    font-weight: normal;
+}
+
+QDockWidget QComboBox {
+    padding-right: 24px;
+}
+
+QDockWidget QLineEdit:focus {
+    border: 1px solid @accent;
+    padding: 0 8px;
+}
+
+QDockWidget QComboBox:focus {
+    border: 1px solid @accent;
+    padding: 0 24px 0 8px;
 }
 
 QDockWidget::close-button,
@@ -1014,10 +1074,6 @@ QTableView:focus {
     color: @textPrimary;
 }
 
-[theme="dark"] QProgressBar {
-    background-color: @editor;
-}
-
 [theme="dark"] QMenuBar::item:selected {
     background-color: @raised;
     color: @textPrimary;
@@ -1053,7 +1109,7 @@ QTableView:focus {
 }
 
 [theme="dark"] QPushButton[primary="true"] {
-    color: @textPrimary;
+    color: @textOnAccent;
 }
 
 [theme="dark"] QComboBox {
