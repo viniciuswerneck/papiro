@@ -63,6 +63,7 @@ private slots:
     void tabButtonShowsModified();
     void tabCloseButtonCloses();
     void longTabNamesElide();
+    void shortTabNameNotElided();
     void statusHidesEmptySegments();
     void statusOrder();
     void encodingButtonOpensMenu();
@@ -915,6 +916,37 @@ void TestMainWindow::branchShownInRepo()
 
     window.newDocument();
     QVERIFY(!branch->isVisible());
+
+}
+
+void TestMainWindow::shortTabNameNotElided()
+{
+    // Qt's own tab eliding cuts text a few pixels early with style-sheet
+    // padding and a tab button, so short names must never be elided by Qt:
+    // MainWindow shortens long names itself (middle elision) instead.
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    const QString shortName = QStringLiteral("TabCloseButton.cpp");
+    const QString longName = QString(76, QLatin1Char('a')) + QStringLiteral(".txt");
+    for (const QString &name : {shortName, longName}) {
+        QFile file(directory.filePath(name));
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        file.write("x\n");
+    }
+    MainWindow window;
+    window.resize(1000, 600);
+    window.show();
+    window.openFile(directory.filePath(shortName));
+    window.openFile(directory.filePath(longName));
+    auto *tabs = window.findChild<QTabWidget *>();
+    QVERIFY(tabs);
+    QTabBar *bar = tabs->tabBar();
+    QCOMPARE(bar->elideMode(), Qt::ElideNone);
+    QCOMPARE(bar->tabText(0), shortName);
+    const QString shortened = bar->tabText(1);
+    QVERIFY(shortened.contains(QChar(0x2026)));
+    QVERIFY(shortened.endsWith(QStringLiteral(".txt")));
+    QCOMPARE(bar->tabToolTip(1), QDir::toNativeSeparators(directory.filePath(longName)));
 }
 
 QTEST_MAIN(TestMainWindow)

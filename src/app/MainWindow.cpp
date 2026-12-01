@@ -41,6 +41,7 @@
 #include <QFile>
 #include <QFileDialog>
 #include <QFileInfo>
+#include <QFontMetrics>
 #include <QToolButton>
 #include <QFontDatabase>
 #include <QFontDialog>
@@ -120,7 +121,9 @@ MainWindow::MainWindow(QWidget *parent)
     SyntaxRepository::instance().load();
     setAcceptDrops(true);
     m_tabs->setTabsClosable(false);
-    m_tabs->tabBar()->setElideMode(Qt::ElideRight);
+    // Qt's tab eliding cuts text early with style-sheet padding plus a tab
+    // button; long names are shortened in refreshTabTitle() instead.
+    m_tabs->tabBar()->setElideMode(Qt::ElideNone);
     m_tabs->tabBar()->setExpanding(false);
     m_tabs->setMovable(true);
     m_tabs->setDocumentMode(true);
@@ -1041,7 +1044,12 @@ void MainWindow::refreshTabTitle(Document *document)
     const int index = m_tabs->indexOf(document);
     if (index < 0)
         return;
-    m_tabs->setTabText(index, document->displayName());
+    // Tabs are capped at 240 px by the style sheet: 12 px padding on each side
+    // plus the 18 px close/modified button leaves about 190 px for the name.
+    QFont tabFont = m_tabs->tabBar()->font();
+    tabFont.setPixelSize(13);
+    m_tabs->setTabText(index, QFontMetrics(tabFont).elidedText(document->displayName(),
+                                                               Qt::ElideMiddle, 190));
     if (auto *button = qobject_cast<TabCloseButton *>(
             m_tabs->tabBar()->tabButton(index, QTabBar::RightSide)))
         button->setModified(document->isModified());
@@ -3533,7 +3541,7 @@ void MainWindow::applyFluentStyle()
     // Configure tab widget for Fluent style
     m_tabs->setDocumentMode(false);
     m_tabs->setTabPosition(QTabWidget::North);
-    m_tabs->setElideMode(Qt::ElideRight);
+    m_tabs->setElideMode(Qt::ElideNone);
     m_tabs->setUsesScrollButtons(true);
     m_tabs->setIconSize(QSize(16, 16));
 
