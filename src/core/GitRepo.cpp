@@ -77,6 +77,12 @@ GitRepo::GitRepo(const QString& repoPath, QObject* parent)
         }
     }
 
+    // A directory below the repository root has no .git of its own: run git
+    // from that directory so it discovers the enclosing repository, instead of
+    // from the process's current directory (which may be a different repo).
+    if (m_workTree.isEmpty())
+        m_workTree = m_repoPath;
+
     // Validate by running git rev-parse
     QString output, error;
     m_valid = executeGit({"rev-parse", "--git-dir"}, &output, &error, 5000);

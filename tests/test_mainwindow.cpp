@@ -917,6 +917,31 @@ void TestMainWindow::branchShownInRepo()
     window.newDocument();
     QVERIFY(!branch->isVisible());
 
+    // A file in a subdirectory of the repository shows the same branch.
+    QVERIFY(QDir(directory.path()).mkpath(QStringLiteral("sub/dir")));
+    const QString nested = directory.filePath(QStringLiteral("sub/dir/b.txt"));
+    QFile nestedFile(nested);
+    QVERIFY(nestedFile.open(QIODevice::WriteOnly));
+    nestedFile.write("y\n");
+    nestedFile.close();
+    window.openFile(nested);
+    QTRY_VERIFY(branch->isVisible());
+    QCOMPARE(branch->text(), QStringLiteral("testbranch"));
+
+    // A file outside any repository shows no branch, even when Papiro itself
+    // runs from inside another repository.
+    QTemporaryDir outside;
+    QVERIFY(outside.isValid());
+    const QString outsidePath = QDir(outside.path()).filePath(QStringLiteral("c.txt"));
+    QFile outsideFile(outsidePath);
+    QVERIFY(outsideFile.open(QIODevice::WriteOnly));
+    outsideFile.write("z\n");
+    outsideFile.close();
+    const QString previous = QDir::currentPath();
+    QDir::setCurrent(directory.path());
+    window.openFile(outsidePath);
+    QDir::setCurrent(previous);
+    QVERIFY(!branch->isVisible());
 }
 
 void TestMainWindow::shortTabNameNotElided()
