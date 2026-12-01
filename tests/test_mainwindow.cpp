@@ -13,6 +13,7 @@
 #include <QApplication>
 #include <QCheckBox>
 #include <QComboBox>
+#include <QDialog>
 #include <QDir>
 #include <QDateTime>
 #include <QFile>
@@ -75,6 +76,8 @@ private slots:
     void branchShownInRepo();
     void branchUnbornDetachedAndRefresh();
     void statusButtonsFitStatusBar();
+    void helpMenuHasOnlyAboutPapiro();
+    void keyboardShortcutsDialogOpens();
 #ifdef Q_OS_LINUX
     void linuxUsesCustomTitleBarByDefault();
     void systemTitleBarPreference();
@@ -1262,6 +1265,44 @@ void TestMainWindow::titleBarMenusAreOpaque()
     }
 }
 #endif
+
+void TestMainWindow::helpMenuHasOnlyAboutPapiro()
+{
+    MainWindow window;
+    QMenu *help = nullptr;
+    for (QMenu *menu : window.findChildren<QMenu *>()) {
+        if (menu->title() == MainWindow::tr("&Help"))
+            help = menu;
+    }
+    QVERIFY(help);
+    bool aboutPapiro = false;
+    for (QAction *action : help->actions()) {
+        QVERIFY2(!action->text().contains(QStringLiteral("Qt")), qPrintable(action->text()));
+        aboutPapiro |= action->text() == MainWindow::tr("&About Papiro");
+    }
+    QVERIFY(aboutPapiro);
+}
+
+void TestMainWindow::keyboardShortcutsDialogOpens()
+{
+    for (Theme::Mode mode : {Theme::Mode::Light, Theme::Mode::Dark}) {
+        Theme::setMode(mode);
+        MainWindow window;
+        window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        bool shown = false;
+        QTimer::singleShot(0, &window, [&] {
+            for (QWidget *widget : QApplication::topLevelWidgets()) {
+                if (auto *dialog = qobject_cast<QDialog *>(widget); dialog && dialog->isVisible()) {
+                    shown = true;
+                    dialog->reject();
+                }
+            }
+        });
+        QVERIFY(QMetaObject::invokeMethod(&window, "showKeyboardShortcuts", Qt::DirectConnection));
+        QVERIFY(shown);
+    }
+}
 
 QTEST_MAIN(TestMainWindow)
 
