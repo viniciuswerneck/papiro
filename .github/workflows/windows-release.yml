@@ -65,6 +65,14 @@ jobs:
         run: |
           cd build
           ctest --output-on-failure
+          if ($LASTEXITCODE -ne 0) {
+            # ctest shows nothing from a QtTest binary that dies early on
+            # Windows; rerun the GUI suite with a results file to see why.
+            .\test_mainwindow.exe -o mainwindow-results.txt,txt -maxwarnings 0
+            Write-Host "test_mainwindow exit code: $LASTEXITCODE"
+            if (Test-Path mainwindow-results.txt) { Get-Content mainwindow-results.txt | Select-String -NotMatch '^(PASS|QDEBUG)' }
+            exit 1
+          }
 
       - name: Install to staging directory
         run: cmake --install build --prefix stage
