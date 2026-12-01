@@ -23,6 +23,7 @@ struct Colors {
     QColor bracketMatch;
     QColor gutterBackground;
     QColor gutterText;
+    QColor gutterTextActive;
 
     // Completion widget colors
     QColor completionBackground;

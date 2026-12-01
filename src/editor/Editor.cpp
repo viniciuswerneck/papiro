@@ -69,6 +69,7 @@ Editor::Editor(QWidget *parent)
     setFrameShape(QFrame::NoFrame);
     setTabStopDistance(4 * fontMetrics().horizontalAdvance(QLatin1Char(' ')));
 
+    m_lineNumberArea->setObjectName(QStringLiteral("lineNumberArea"));
     // Configure line number area (gutter) for proper background rendering
     m_lineNumberArea->setAttribute(Qt::WA_OpaquePaintEvent);
     m_lineNumberArea->setAutoFillBackground(true);
@@ -78,6 +79,8 @@ Editor::Editor(QWidget *parent)
             &Editor::updateLineNumberAreaWidth);
     connect(this, &QPlainTextEdit::updateRequest, this, &Editor::updateLineNumberArea);
     connect(this, &QPlainTextEdit::cursorPositionChanged, this, &Editor::highlightCurrentLine);
+    connect(this, &QPlainTextEdit::cursorPositionChanged, m_lineNumberArea,
+            qOverload<>(&QWidget::update));
     connect(document(), &QTextDocument::contentsChanged, this, [this] {
         m_foldCacheDirty = true;
         m_virtualCursorColumn = -1;
@@ -654,17 +657,21 @@ void Editor::lineNumberAreaPaintEvent(QPaintEvent *event)
     int top = qRound(blockBoundingGeometry(block).translated(contentOffset()).top());
     int bottom = top + qRound(blockBoundingRect(block).height());
 
-    painter.setPen(Theme::colors().gutterText);
+    const Theme::Colors colors = Theme::colors();
+    const int currentBlock = textCursor().blockNumber();
     while (block.isValid() && top <= event->rect().bottom()) {
         if (block.isVisible() && bottom >= event->rect().top()) {
             // Draw fold marker in dedicated left column (0 to foldMarkerWidth)
             if (m_foldEnds.value(blockNumber, -1) > blockNumber) {
+                painter.setPen(colors.gutterText);
                 const int state = block.userState();
                 const bool folded = state > 0 && (state & BlockState::Folded);
                 painter.drawText(QRect(0, top, foldMarkerWidth, fontMetrics().height()),
                                  Qt::AlignCenter,
                                  folded ? QStringLiteral("▶") : QStringLiteral("▼"));
             }
+            painter.setPen(blockNumber == currentBlock ? colors.gutterTextActive
+                                                       : colors.gutterText);
             // Draw line number in dedicated column (after fold marker column)
             painter.drawText(QRect(lineNumberAreaX, top,
                                    m_lineNumberArea->width() - lineNumberAreaX - 4,

@@ -75,6 +75,7 @@ Colors colors(Mode mode)
     }
     result.gutterBackground = tokenColor(mode, QStringLiteral("editor"));
     result.gutterText = tokenColor(mode, QStringLiteral("gutterText"));
+    result.gutterTextActive = tokenColor(mode, QStringLiteral("gutterTextActive"));
     return result;
 }
 
@@ -85,7 +86,7 @@ QPalette palette(Mode mode)
     const QColor base = tokenColor(mode, QStringLiteral("editor"));
     const QColor text = tokenColor(mode, QStringLiteral("textPrimary"));
     const QColor disabled = tokenColor(mode, QStringLiteral("textDisabled"));
-    const QColor highlight = tokenColor(mode, QStringLiteral("accentFill"));
+    const QColor highlight = tokenColor(mode, QStringLiteral("selection"));
     if (mode == Mode::Dark) {
         palette.setColor(QPalette::Window, window);
         palette.setColor(QPalette::WindowText, text);
@@ -96,7 +97,7 @@ QPalette palette(Mode mode)
         palette.setColor(QPalette::ButtonText, text);
         palette.setColor(QPalette::BrightText, Qt::white);
         palette.setColor(QPalette::Highlight, highlight);
-        palette.setColor(QPalette::HighlightedText, Qt::white);
+        palette.setColor(QPalette::HighlightedText, text);
         palette.setColor(QPalette::ToolTipBase, QColor(0x25, 0x25, 0x26));
         palette.setColor(QPalette::ToolTipText, text);
         palette.setColor(QPalette::PlaceholderText, QColor(0x9A, 0x9A, 0x9A));
@@ -114,7 +115,7 @@ QPalette palette(Mode mode)
         palette.setColor(QPalette::ButtonText, text);
         palette.setColor(QPalette::BrightText, Qt::white);
         palette.setColor(QPalette::Highlight, highlight);
-        palette.setColor(QPalette::HighlightedText, Qt::white);
+        palette.setColor(QPalette::HighlightedText, text);
         palette.setColor(QPalette::ToolTipBase, QColor(0xFF, 0xFF, 0xDC));
         palette.setColor(QPalette::ToolTipText, Qt::black);
         palette.setColor(QPalette::PlaceholderText, QColor(0x80, 0x80, 0x80));

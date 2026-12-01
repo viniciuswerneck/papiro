@@ -40,6 +40,9 @@ private slots:
             QVERIFY(editor.isValid());
             QCOMPARE(Theme::colors(mode).gutterBackground, editor);
             QCOMPARE(Theme::palette(mode).color(QPalette::Base), editor);
+            const QColor selection = Theme::tokenColor(mode, "selection");
+            QVERIFY(selection.isValid());
+            QCOMPARE(Theme::palette(mode).color(QPalette::Highlight), selection);
         }
     }
 };

@@ -489,7 +489,7 @@ QSpinBox::down-arrow {
    ------------------------------------------------------------------------ */
 QLineEdit,
 QTextEdit,
-QPlainTextEdit {
+QDialog QPlainTextEdit {
     padding: 8px 12px;
     border: 1px solid @border;
     border-radius: 6px;
@@ -500,15 +500,25 @@ QPlainTextEdit {
     font-size: 14px;
 }
 
+/* Main editor surface: frameless, flush with the gutter */
+QPlainTextEdit {
+    border: none;
+    padding: 0;
+    background-color: @editor;
+    color: @textPrimary;
+    selection-background-color: @selection;
+    selection-color: @textPrimary;
+}
+
 QLineEdit:hover,
 QTextEdit:hover,
-QPlainTextEdit:hover {
+QDialog QPlainTextEdit:hover {
     border-color: @borderHover;
 }
 
 QLineEdit:focus,
 QTextEdit:focus,
-QPlainTextEdit:focus {
+QDialog QPlainTextEdit:focus {
     border-color: @accent;
     border-width: 2px;
     padding: 7px 11px;
@@ -516,7 +526,7 @@ QPlainTextEdit:focus {
 
 QLineEdit:disabled,
 QTextEdit:disabled,
-QPlainTextEdit:disabled {
+QDialog QPlainTextEdit:disabled {
     color: @textDisabled;
     border-color: @hover;
     background-color: @raised;
@@ -524,7 +534,7 @@ QPlainTextEdit:disabled {
 
 QLineEdit[readOnly="true"],
 QTextEdit[readOnly="true"],
-QPlainTextEdit[readOnly="true"] {
+QDialog QPlainTextEdit[readOnly="true"] {
     background-color: @raised;
     color: @textSecondary;
 }
@@ -916,7 +926,7 @@ QWidget:focus {
 
 QLineEdit:focus,
 QTextEdit:focus,
-QPlainTextEdit:focus,
+QDialog QPlainTextEdit:focus,
 QComboBox:focus,
 QSpinBox:focus,
 QPushButton:focus,
@@ -959,7 +969,7 @@ QTableView:focus {
 [theme="dark"] QListView,
 [theme="dark"] QLineEdit,
 [theme="dark"] QTextEdit,
-[theme="dark"] QPlainTextEdit,
+[theme="dark"] QDialog QPlainTextEdit,
 [theme="dark"] QCheckBox,
 [theme="dark"] QRadioButton {
     background-color: @editor;
@@ -1058,7 +1068,7 @@ QTableView:focus {
 
 [theme="dark"] QLineEdit,
 [theme="dark"] QTextEdit,
-[theme="dark"] QPlainTextEdit {
+[theme="dark"] QDialog QPlainTextEdit {
     background-color: @chrome;
     selection-background-color: @accentFill;
     selection-color: @textOnAccent;
@@ -1066,13 +1076,13 @@ QTableView:focus {
 
 [theme="dark"] QLineEdit:hover,
 [theme="dark"] QTextEdit:hover,
-[theme="dark"] QPlainTextEdit:hover {
+[theme="dark"] QDialog QPlainTextEdit:hover {
     border-color: @borderHover;
 }
 
 [theme="dark"] QLineEdit:focus,
 [theme="dark"] QTextEdit:focus,
-[theme="dark"] QPlainTextEdit:focus {
+[theme="dark"] QDialog QPlainTextEdit:focus {
     border-color: @accent;
     border-width: 2px;
     padding: 7px 11px;
@@ -1080,7 +1090,7 @@ QTableView:focus {
 
 [theme="dark"] QLineEdit:disabled,
 [theme="dark"] QTextEdit:disabled,
-[theme="dark"] QPlainTextEdit:disabled {
+[theme="dark"] QDialog QPlainTextEdit:disabled {
     color: @textDisabled;
     border-color: @hover;
     background-color: @raised;
@@ -1088,7 +1098,7 @@ QTableView:focus {
 
 [theme="dark"] QLineEdit[readOnly="true"],
 [theme="dark"] QTextEdit[readOnly="true"],
-[theme="dark"] QPlainTextEdit[readOnly="true"] {
+[theme="dark"] QDialog QPlainTextEdit[readOnly="true"] {
     background-color: @raised;
     color: @textSecondary;
 }
@@ -1144,7 +1154,7 @@ QTableView:focus {
 
 [theme="dark"] QLineEdit:focus,
 [theme="dark"] QTextEdit:focus,
-[theme="dark"] QPlainTextEdit:focus,
+[theme="dark"] QDialog QPlainTextEdit:focus,
 [theme="dark"] QComboBox:focus,
 [theme="dark"] QSpinBox:focus,
 [theme="dark"] QCheckBox:focus,

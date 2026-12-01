@@ -7,6 +7,7 @@
 #include <QApplication>
 #include <QClipboard>
 #include <QColor>
+#include <QImage>
 #include <QContextMenuEvent>
 #include <QInputMethodEvent>
 #include <QMenu>
@@ -46,6 +47,8 @@ private slots:
     void blockSelectionCopyAndCut();
     void contextMenuContainsEditingActions();
     void macroRecordsTextAndPlaysBack();
+    void editorHasNoFrameStyle();
+    void currentLineNumberUsesActiveColor();
 };
 
 void TestEditor::init()
@@ -618,3 +621,51 @@ void TestEditor::macroRecordsTextAndPlaysBack()
 QTEST_MAIN(TestEditor)
 
 #include "test_editor.moc"
+
+void TestEditor::editorHasNoFrameStyle()
+{
+    Theme::apply(Theme::Mode::Dark);
+    Editor editor;
+    editor.resize(400, 300);
+    editor.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&editor));
+
+    QCOMPARE(editor.frameWidth(), 0);
+    QCOMPARE(editor.contentsMargins(), QMargins(0, 0, 0, 0));
+}
+
+void TestEditor::currentLineNumberUsesActiveColor()
+{
+    Theme::apply(Theme::Mode::Dark);
+    Editor editor;
+    editor.resize(400, 300);
+    editor.setPlainText(QStringLiteral("a\nb\nc"));
+    editor.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&editor));
+    QTextCursor cursor = editor.textCursor();
+    cursor.setPosition(editor.document()->findBlockByNumber(1).position());
+    editor.setTextCursor(cursor);
+    QApplication::processEvents();
+
+    auto *gutter = editor.findChild<QWidget *>(QStringLiteral("lineNumberArea"));
+    QVERIFY(gutter);
+    const QImage img = gutter->grab().toImage();
+    const QColor active = Theme::colors().gutterTextActive;
+
+    auto hasActive = [&](int blockNumber) {
+        QTextCursor c(editor.document());
+        c.setPosition(editor.document()->findBlockByNumber(blockNumber).position());
+        const QRect r = editor.cursorRect(c);
+        for (int y = r.top(); y <= r.bottom(); ++y) {
+            for (int x = 0; x < img.width(); ++x) {
+                const QColor c = img.pixelColor(x, y);
+                if (qAbs(c.red() - active.red()) < 12 && qAbs(c.green() - active.green()) < 12
+                    && qAbs(c.blue() - active.blue()) < 12)
+                    return true;
+            }
+        }
+        return false;
+    };
+    QVERIFY(!hasActive(0));
+    QVERIFY(hasActive(1));
+}
