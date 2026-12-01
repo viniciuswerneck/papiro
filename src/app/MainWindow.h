@@ -11,6 +11,7 @@
 #include "ui/FluentTitleBar.h"
 
 #include <QFont>
+#include <QHash>
 #include <QMainWindow>
 #include <QMap>
 #include <QRegularExpression>
@@ -24,6 +25,7 @@ class QLabel;
 class QMenu;
 class QPlainTextEdit;
 class QTextBrowser;
+class QToolButton;
 class QTreeWidget;
 class QTreeWidgetItem;
 
@@ -44,6 +46,7 @@ class MainWindow : public QMainWindow {
 
 public:
     explicit MainWindow(QWidget *parent = nullptr);
+    ~MainWindow() override;
 
     void newDocument();
     void openFile(const QString &path);
@@ -53,6 +56,7 @@ protected:
     void dragEnterEvent(QDragEnterEvent *event) override;
     void dropEvent(QDropEvent *event) override;
     bool eventFilter(QObject *watched, QEvent *event) override;
+    void changeEvent(QEvent *event) override;
 
 private slots:
     void openFiles();
@@ -150,6 +154,9 @@ private:
     void refreshTabTitle(Document *document);
     void applySettings();
     void applyFluentStyle();
+    void refreshIcons();
+    void updateBranch();
+    void updateTitleBarText();
     void setupFluentTitleBar();
     void saveSettings();
     void restoreSession();
@@ -189,9 +196,13 @@ private:
 
     QLabel *m_positionLabel = nullptr;
     QLabel *m_selectionLabel = nullptr;
-    QLabel *m_encodingLabel = nullptr;
-    QLabel *m_eolLabel = nullptr;
+    QToolButton *m_encodingButton = nullptr;
+    QToolButton *m_eolButton = nullptr;
     QLabel *m_syntaxLabel = nullptr;
+    QLabel *m_branchIconLabel = nullptr;
+    QLabel *m_branchLabel = nullptr;
+    QHash<QString, QString> m_branchCache;
+    int m_branchRequest = 0;
 
     QMenu *m_recentMenu = nullptr;
     QMenu *m_encodingMenu = nullptr;
@@ -205,6 +216,9 @@ private:
     QActionGroup *m_eolGroup = nullptr;
     QList<QAction *> m_recentActions;
 
+    QAction *m_newAction = nullptr;
+    QAction *m_openAction = nullptr;
+    QAction *m_replaceAction = nullptr;
     QAction *m_saveAction = nullptr;
     QAction *m_saveAsAction = nullptr;
     QAction *m_saveAllAction = nullptr;

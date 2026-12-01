@@ -30,6 +30,7 @@ struct Preferences {
     bool searchRegex = false;
     bool searchWrap = true;
     int largeFileThresholdMB = 16; // MB, files above this open in read-only preview mode
+    bool useSystemTitleBar = false; // Linux: native frame instead of the one-row title bar
 };
 
 /*! Single dialog for editor font, theme, session restoration and search defaults. */
@@ -50,6 +51,7 @@ private:
     QPushButton *m_fontButton = nullptr;
     QComboBox *m_themeCombo = nullptr;
     QComboBox *m_languageCombo = nullptr;
+    QCheckBox *m_systemTitleBar = nullptr;
     QCheckBox *m_restoreSession = nullptr;
     QCheckBox *m_wordWrap = nullptr;
     QCheckBox *m_lineNumbers = nullptr;

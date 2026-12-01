@@ -26,14 +26,14 @@
 
 #### AppImage (recomendado, universal)
 ```bash
-wget https://github.com/viniciuswerneck/papiro/releases/latest/download/Papiro-0.4.2-x86_64.AppImage
+wget https://github.com/viniciuswerneck/papiro/releases/latest/download/Papiro-0.5.0-x86_64.AppImage
 chmod +x Papiro-*.AppImage
 ./Papiro-*.AppImage
 ```
 
 #### Debian/Ubuntu (.deb)
 ```bash
-wget https://github.com/viniciuswerneck/papiro/releases/latest/download/papiro_0.4.2_amd64.deb
+wget https://github.com/viniciuswerneck/papiro/releases/latest/download/papiro_0.5.0_amd64.deb
 sudo apt install ./papiro_*.deb
 ```
 
@@ -48,10 +48,10 @@ yay -S papiro  # o paru -S papiro
 ### Windows
 
 #### Instalador (QtIFW)
-Descargue `Papiro-0.4.2-windows-x64.exe` de [Releases](https://github.com/viniciuswerneck/papiro/releases) y ejecútelo.
+Descargue `Papiro-0.5.0-windows-x64.exe` de [Releases](https://github.com/viniciuswerneck/papiro/releases) y ejecútelo.
 
 #### ZIP Portable
-Descargue `Papiro-0.4.2-windows-x64-portable.zip`, extraiga en cualquier lugar, ejecute `Papiro.exe`.
+Descargue `Papiro-0.5.0-windows-x64-portable.zip`, extraiga en cualquier lugar, ejecute `Papiro.exe`.
 
 ### Compilar desde Código Fuente
 ```bash
@@ -135,6 +135,9 @@ cmake --build build --config Release -j$(nproc)
 - **Fluent Design** con design tokens (`resources/themes/fluent.json`) y hoja de estilo (`fluent.qss`)
 - **Claro / Oscuro** con cambio instantáneo (Ver → Tema)
 - **Barra de título Fluent** con Mica en Windows
+- **Diseño compacto "TextPad moderno"**: barra de herramientas solo con iconos, pestañas al estilo VS Code (● indica cambios sin guardar), editor sin bordes, barra de estado compacta con la rama de Git y codificación / fin de línea clicables
+- **Barra de título de una sola fila en Linux**: icono, menú, título y botones de la ventana en una fila (ventana sin marco, redimensionable desde cualquier borde). ¿Prefieres la barra de tu escritorio? Preferencias → Apariencia → *Usar la barra de título del sistema* (se aplica al reiniciar)
+- **Iconos** de [Lucide](https://lucide.dev) (licencia ISC), teñidos según el tema
 - **Colores de sintaxis** se adaptan por tema (keyword, comment, string, number, etc.)
 - **Sin "flash"** — paleta aplicada antes de mostrar la ventana
 - **Persistido** en QSettings

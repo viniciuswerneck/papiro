@@ -530,23 +530,23 @@
     <message>
         <location filename="../src/ui/FluentTitleBar.cpp" line="69" />
         <source>Minimize</source>
-        <translation type="unfinished" />
+        <translation>Minimizar</translation>
     </message>
     <message>
         <location filename="../src/ui/FluentTitleBar.cpp" line="79" />
         <location filename="../src/ui/FluentTitleBar.cpp" line="187" />
         <source>Maximize</source>
-        <translation type="unfinished" />
+        <translation>Maximizar</translation>
     </message>
     <message>
         <location filename="../src/ui/FluentTitleBar.cpp" line="89" />
         <source>Close</source>
-        <translation type="unfinished">Fechar</translation>
+        <translation>Fechar</translation>
     </message>
     <message>
         <location filename="../src/ui/FluentTitleBar.cpp" line="184" />
         <source>Restore</source>
-        <translation type="unfinished" />
+        <translation>Restaurar</translation>
     </message>
 </context>
 <context>
@@ -2346,10 +2346,28 @@ Deseja salvá-las?</translation>
         <source>Ln %1, Col %2</source>
         <translation>Ln %1, Col %2</translation>
     </message>
-    <message>
+    <message numerus="yes">
         <location filename="../src/app/MainWindow.cpp" line="1196" />
-        <source>Sel %1</source>
-        <translation>Sel %1</translation>
+        <source>%n selected</source>
+        <translation>
+            <numerusform>%n selecionado</numerusform>
+            <numerusform>%n selecionados</numerusform>
+        </translation>
+    </message>
+    <message>
+        <location filename="../src/app/MainWindow.cpp" line="0" />
+        <source>(detached %1)</source>
+        <translation>(destacado %1)</translation>
+    </message>
+    <message>
+        <location filename="../src/app/MainWindow.cpp" line="0" />
+        <source>Select Encoding</source>
+        <translation>Selecionar codificação</translation>
+    </message>
+    <message>
+        <location filename="../src/app/MainWindow.cpp" line="0" />
+        <source>Select Line Ending</source>
+        <translation>Selecionar final de linha</translation>
     </message>
     <message>
         <location filename="../src/app/MainWindow.cpp" line="1204" />
@@ -2932,6 +2950,16 @@ Deseja salvá-las?</translation>
         <location filename="../src/ui/PreferencesDialog.cpp" line="95" />
         <source>Language changes take effect after restarting Papiro.</source>
         <translation>A mudança de idioma terá efeito após reiniciar o Papiro.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/PreferencesDialog.cpp" line="0" />
+        <source>Use the system title bar</source>
+        <translation>Usar a barra de título do sistema</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/PreferencesDialog.cpp" line="0" />
+        <source>Takes effect after restarting Papiro.</source>
+        <translation>Terá efeito após reiniciar o Papiro.</translation>
     </message>
 </context>
 <context>

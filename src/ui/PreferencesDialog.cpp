@@ -101,9 +101,25 @@ PreferencesDialog::PreferencesDialog(const Preferences &current, QWidget *parent
     appearanceForm->addRow(tr("Theme:"), m_themeCombo);
     appearanceForm->addRow(tr("Language:"), m_languageCombo);
 
+    m_systemTitleBar = new QCheckBox(tr("Use the system title bar"), this);
+    m_systemTitleBar->setObjectName(QStringLiteral("PreferencesSystemTitleBar"));
+    m_systemTitleBar->setChecked(current.useSystemTitleBar);
+    auto *titleBarHint = new QLabel(tr("Takes effect after restarting Papiro."), this);
+    titleBarHint->setObjectName(QStringLiteral("PreferencesSystemTitleBarHint"));
+    titleBarHint->setWordWrap(true);
+    titleBarHint->setEnabled(false);
+
     auto *appearanceLayout = new QVBoxLayout(appearancePage);
     appearanceLayout->addLayout(appearanceForm);
     appearanceLayout->addWidget(languageHint);
+    appearanceLayout->addSpacing(8);
+    appearanceLayout->addWidget(m_systemTitleBar);
+    appearanceLayout->addWidget(titleBarHint);
+#ifndef Q_OS_LINUX
+    // Only Linux draws its own title bar row.
+    m_systemTitleBar->hide();
+    titleBarHint->hide();
+#endif
     appearanceLayout->addStretch();
 
     // --- Session ----------------------------------------------------------
@@ -176,6 +192,7 @@ Preferences PreferencesDialog::preferences() const
     result.cursorFreePositioning = m_cursorFreePositioning->isChecked();
     result.spellCheck = m_spellCheck->isChecked();
     result.largeFileThresholdMB = m_largeFileThreshold->value();
+    result.useSystemTitleBar = m_systemTitleBar->isChecked();
     result.searchMatchCase = m_matchCase->isChecked();
     result.searchWholeWord = m_wholeWord->isChecked();
     result.searchRegex = m_regex->isChecked();

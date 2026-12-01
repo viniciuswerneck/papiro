@@ -21,6 +21,9 @@
   <url type="homepage">https://github.com/viniciuswerneck/papiro</url>
   <url type="bugtracker">https://github.com/viniciuswerneck/papiro/issues</url>
   <releases>
+    <release version="0.5.0" date="2026-12-01">
+      <description><p>New compact "modern TextPad" look: icon-only toolbar, VS Code-style tabs with an unsaved-changes dot, borderless editor, status bar with Git branch and clickable encoding and line endings, restyled side panels, and a one-row title bar on Linux (the system title bar is still available in Preferences).</p></description>
+    </release>
     <release version="0.4.2" date="2026-11-09">
       <description>Fixed the invisible dark-theme tab close button and unified the launcher, dock and window icons.</description>
     </release>

@@ -16,6 +16,7 @@
 #include "ui/DiffDialog.h"
 #include "ui/SplitView.h"
 #include "ui/MacroManagerDialog.h"
+#include "ui/TabCloseButton.h"
 #include "ui/Theme.h"
 #include "ui/PreferencesDialog.h"
 #include "ui/PrintPreviewDialog.h"
@@ -25,6 +26,7 @@
 #include "ui/Theme.h"
 #include "ui/SortLinesDialog.h"
 #include "ui/FluentTitleBar.h"
+#include "ui/FramelessResizer.h"
 
 #include <QAction>
 #include <QActionGroup>
@@ -40,6 +42,8 @@
 #include <QFile>
 #include <QFileDialog>
 #include <QFileInfo>
+#include <QFontMetrics>
+#include <QToolButton>
 #include <QFontDatabase>
 #include <QFontDialog>
 #include <QHeaderView>
@@ -79,14 +83,6 @@
 namespace papiro {
 namespace {
 
-QIcon themedIcon(const QString &themeName, QStyle::StandardPixmap fallback, QWidget *widget)
-{
-    const QIcon icon = QIcon::fromTheme(themeName);
-    if (!icon.isNull())
-        return icon;
-    return widget->style()->standardIcon(fallback);
-}
-
 QString displayPath(const QString &path)
 {
     const QFileInfo info(path);
@@ -125,20 +121,24 @@ MainWindow::MainWindow(QWidget *parent)
 {
     SyntaxRepository::instance().load();
     setAcceptDrops(true);
-    m_tabs->setTabsClosable(true);
+    m_tabs->setTabsClosable(false);
+    // Qt's tab eliding cuts text early with style-sheet padding plus a tab
+    // button; long names are shortened in refreshTabTitle() instead.
+    m_tabs->tabBar()->setElideMode(Qt::ElideNone);
+    m_tabs->tabBar()->setExpanding(false);
     m_tabs->setMovable(true);
     m_tabs->setDocumentMode(true);
     setCentralWidget(m_tabs);
     m_tabs->tabBar()->setAcceptDrops(true);
     m_tabs->tabBar()->installEventFilter(this);
 
-    connect(m_tabs, &QTabWidget::tabCloseRequested, this, &MainWindow::closeTab);
     connect(m_tabs, &QTabWidget::currentChanged, this, [this] {
         updateWindowTitle();
         updateStatus();
         updateActions();
         updateDocumentMenuState();
         updateLSPStatus();
+        updateBranch();
     });
 
     applySettings();
@@ -247,18 +247,16 @@ void MainWindow::createActions()
         return action;
     };
 
-    auto *newAction = makeAction(tr("&New"), QKeySequence::New,
-                                 themedIcon(QStringLiteral("document-new"), QStyle::SP_FileIcon,
-                                            this));
-    newAction->setShortcut(QKeySequence::New);
-    connect(newAction, &QAction::triggered, this, &MainWindow::newDocument);
+    m_newAction = makeAction(tr("&New"), QKeySequence::New);
+    m_newAction->setObjectName(QStringLiteral("actionNew"));
+    connect(m_newAction, &QAction::triggered, this, &MainWindow::newDocument);
 
-    auto *openAction = makeAction(tr("&Open..."), QKeySequence::Open,
-                                  style()->standardIcon(QStyle::SP_DirOpenIcon));
-    connect(openAction, &QAction::triggered, this, &MainWindow::openFiles);
+    m_openAction = makeAction(tr("&Open..."), QKeySequence::Open);
+    m_openAction->setObjectName(QStringLiteral("actionOpen"));
+    connect(m_openAction, &QAction::triggered, this, &MainWindow::openFiles);
 
-    m_saveAction = makeAction(tr("&Save"), QKeySequence::Save,
-                              style()->standardIcon(QStyle::SP_DriveFDIcon));
+    m_saveAction = makeAction(tr("&Save"), QKeySequence::Save);
+    m_saveAction->setObjectName(QStringLiteral("actionSave"));
     connect(m_saveAction, &QAction::triggered, this, &MainWindow::saveCurrentDocument);
 
     m_saveAsAction = makeAction(tr("Save &As..."), QKeySequence::SaveAs);
@@ -277,36 +275,33 @@ void MainWindow::createActions()
     auto *exitAction = makeAction(tr("E&xit"), QKeySequence::Quit);
     connect(exitAction, &QAction::triggered, this, &QWidget::close);
 
-    m_undoAction = makeAction(tr("&Undo"), QKeySequence::Undo,
-                              themedIcon(QStringLiteral("edit-undo"), QStyle::SP_ArrowBack, this));
+    m_undoAction = makeAction(tr("&Undo"), QKeySequence::Undo);
+    m_undoAction->setObjectName(QStringLiteral("actionUndo"));
     connect(m_undoAction, &QAction::triggered, this, [this] {
         if (auto *document = currentDocument())
             document->editor()->undo();
     });
 
-    m_redoAction = makeAction(tr("&Redo"), QKeySequence::Redo,
-                              themedIcon(QStringLiteral("edit-redo"), QStyle::SP_ArrowForward, this));
+    m_redoAction = makeAction(tr("&Redo"), QKeySequence::Redo);
+    m_redoAction->setObjectName(QStringLiteral("actionRedo"));
     connect(m_redoAction, &QAction::triggered, this, [this] {
         if (auto *document = currentDocument())
             document->editor()->redo();
     });
 
-    m_cutAction = makeAction(tr("Cu&t"), QKeySequence::Cut,
-                             themedIcon(QStringLiteral("edit-cut"), QStyle::SP_ArrowUp, this));
+    m_cutAction = makeAction(tr("Cu&t"), QKeySequence::Cut);
     connect(m_cutAction, &QAction::triggered, this, [this] {
         if (auto *document = currentDocument())
             document->editor()->cutSelection();
     });
 
-    m_copyAction = makeAction(tr("&Copy"), QKeySequence::Copy,
-                              themedIcon(QStringLiteral("edit-copy"), QStyle::SP_FileIcon, this));
+    m_copyAction = makeAction(tr("&Copy"), QKeySequence::Copy);
     connect(m_copyAction, &QAction::triggered, this, [this] {
         if (auto *document = currentDocument())
             document->editor()->copySelection();
     });
 
-    m_pasteAction = makeAction(tr("&Paste"), QKeySequence::Paste,
-                               themedIcon(QStringLiteral("edit-paste"), QStyle::SP_ArrowDown, this));
+    m_pasteAction = makeAction(tr("&Paste"), QKeySequence::Paste);
     connect(m_pasteAction, &QAction::triggered, this, [this] {
         if (auto *document = currentDocument())
             document->editor()->pasteSelection();
@@ -334,9 +329,8 @@ void MainWindow::createActions()
     auto *gotoAction = makeAction(tr("&Go to Line..."), QKeySequence(Qt::CTRL | Qt::Key_G));
     connect(gotoAction, &QAction::triggered, this, &MainWindow::goToLine);
 
-    m_findAction = makeAction(tr("&Find / Replace..."), QKeySequence::Find,
-                              themedIcon(QStringLiteral("edit-find"), QStyle::SP_FileDialogContentsView,
-                                         this));
+    m_findAction = makeAction(tr("&Find / Replace..."), QKeySequence::Find);
+    m_findAction->setObjectName(QStringLiteral("actionFind"));
     connect(m_findAction, &QAction::triggered, this, &MainWindow::showFindReplace);
 
     m_findNextAction = makeAction(tr("Find &Next"), QKeySequence(Qt::Key_F3));
@@ -346,8 +340,9 @@ void MainWindow::createActions()
                                       QKeySequence(Qt::SHIFT | Qt::Key_F3));
     connect(m_findPreviousAction, &QAction::triggered, this, &MainWindow::findPrevious);
 
-    auto *replaceAction = makeAction(tr("&Replace..."), QKeySequence(Qt::CTRL | Qt::Key_H));
-    connect(replaceAction, &QAction::triggered, this, &MainWindow::showFindReplace);
+    m_replaceAction = makeAction(tr("&Replace..."), QKeySequence(Qt::CTRL | Qt::Key_H));
+    m_replaceAction->setObjectName(QStringLiteral("actionReplace"));
+    connect(m_replaceAction, &QAction::triggered, this, &MainWindow::showFindReplace);
 
     m_preferencesAction = makeAction(tr("&Preferences..."),
                                      QKeySequence(Qt::CTRL | Qt::Key_Comma));
@@ -461,15 +456,18 @@ void MainWindow::createActions()
 
     // Macro actions
     m_recordMacroAction = makeAction(tr("Start &Recording"), QKeySequence(Qt::CTRL | Qt::Key_F9));
+    m_recordMacroAction->setObjectName(QStringLiteral("actionRecordMacro"));
     m_recordMacroAction->setShortcutVisibleInContextMenu(true);
     connect(m_recordMacroAction, &QAction::triggered, this, &MainWindow::startMacroRecording);
 
     m_stopRecordMacroAction = makeAction(tr("Stop Recording"), QKeySequence(Qt::CTRL | Qt::Key_F10));
+    m_stopRecordMacroAction->setObjectName(QStringLiteral("actionStopMacro"));
     m_stopRecordMacroAction->setEnabled(false);
     m_stopRecordMacroAction->setShortcutVisibleInContextMenu(true);
     connect(m_stopRecordMacroAction, &QAction::triggered, this, &MainWindow::stopMacroRecording);
 
     m_playMacroAction = makeAction(tr("&Play Macro"), QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_F9));
+    m_playMacroAction->setObjectName(QStringLiteral("actionPlayMacro"));
     m_playMacroAction->setShortcutVisibleInContextMenu(true);
     connect(m_playMacroAction, &QAction::triggered, this, &MainWindow::playMacro);
 
@@ -603,8 +601,8 @@ void MainWindow::createActions()
 
     // File
     auto *fileMenu = menuBar()->addMenu(tr("&File"));
-    fileMenu->addAction(newAction);
-    fileMenu->addAction(openAction);
+    fileMenu->addAction(m_newAction);
+    fileMenu->addAction(m_openAction);
     fileMenu->addAction(m_openFolderAction);
     m_recentMenu = fileMenu->addMenu(tr("Open &Recent"));
     m_workspaceMenu = fileMenu->addMenu(tr("Recent &Workspaces"));
@@ -648,7 +646,7 @@ void MainWindow::createActions()
     searchMenu->addAction(m_findAction);
     searchMenu->addAction(m_findNextAction);
     searchMenu->addAction(m_findPreviousAction);
-    searchMenu->addAction(replaceAction);
+    searchMenu->addAction(m_replaceAction);
 
     // Document
     auto *documentMenu = menuBar()->addMenu(tr("&Document"));
@@ -768,44 +766,159 @@ void MainWindow::createActions()
     auto *toolbar = addToolBar(tr("Main"));
     toolbar->setObjectName(QStringLiteral("MainToolbar"));
     toolbar->setMovable(false);
-    toolbar->addAction(newAction);
-    toolbar->addAction(openAction);
+    toolbar->setToolButtonStyle(Qt::ToolButtonIconOnly);
+    toolbar->setIconSize(QSize(16, 16));
+    toolbar->addAction(m_newAction);
+    toolbar->addAction(m_openAction);
     toolbar->addAction(m_saveAction);
     toolbar->addSeparator();
     toolbar->addAction(m_undoAction);
     toolbar->addAction(m_redoAction);
     toolbar->addSeparator();
     toolbar->addAction(m_findAction);
+    toolbar->addAction(m_replaceAction);
     toolbar->addSeparator();
     toolbar->addAction(m_recordMacroAction);
     toolbar->addAction(m_stopRecordMacroAction);
     toolbar->addAction(m_playMacroAction);
+
+    // Tooltips: "Text (Shortcut)" with mnemonic ampersands stripped.
+    for (QAction *action : toolbar->actions()) {
+        if (action->isSeparator())
+            continue;
+        QString text = action->text();
+        text.remove(QLatin1Char('&'));
+        const QString shortcut = action->shortcut().toString(QKeySequence::NativeText);
+        action->setToolTip(shortcut.isEmpty() ? text : QStringLiteral("%1 (%2)").arg(text, shortcut));
+    }
+
+    refreshIcons();
 }
 
 void MainWindow::createStatusBar()
 {
-    m_positionLabel = new QLabel(tr("Ln 1, Col 1"), this);
-    m_selectionLabel = new QLabel(this);
-    m_encodingLabel = new QLabel(this);
-    m_eolLabel = new QLabel(this);
-    m_syntaxLabel = new QLabel(this);
-    m_lspStatusLabel = new QLabel(this);
+    auto makeLabel = [this](const QString &name) {
+        auto *label = new QLabel(this);
+        label->setObjectName(name);
+        return label;
+    };
+    auto makeButton = [this](const QString &name, QMenu *menu) {
+        auto *button = new QToolButton(this);
+        button->setObjectName(name);
+        button->setAutoRaise(true);
+        button->setToolButtonStyle(Qt::ToolButtonTextOnly);
+        button->setPopupMode(QToolButton::InstantPopup);
+        button->setMenu(menu);
+        button->setFocusPolicy(Qt::NoFocus);
+        return button;
+    };
 
-    m_positionLabel->setMinimumWidth(110);
-    m_selectionLabel->setMinimumWidth(90);
-    m_encodingLabel->setMinimumWidth(90);
-    m_eolLabel->setMinimumWidth(50);
-    m_syntaxLabel->setMinimumWidth(90);
-    m_lspStatusLabel->setMinimumWidth(120);
+    m_branchIconLabel = makeLabel(QStringLiteral("statusBranchIcon"));
+    m_branchLabel = makeLabel(QStringLiteral("statusBranch"));
+    m_selectionLabel = makeLabel(QStringLiteral("statusSelection"));
+    m_positionLabel = makeLabel(QStringLiteral("statusPosition"));
+    m_positionLabel->setText(tr("Ln %1, Col %2").arg(1).arg(1));
+    m_encodingButton = makeButton(QStringLiteral("statusEncoding"), m_encodingMenu);
+    m_encodingButton->setToolTip(tr("Select Encoding"));
+    m_eolButton = makeButton(QStringLiteral("statusEol"), m_eolMenu);
+    m_eolButton->setToolTip(tr("Select Line Ending"));
+    m_syntaxLabel = makeLabel(QStringLiteral("statusSyntax"));
+    m_lspStatusLabel = makeLabel(QStringLiteral("statusLsp"));
 
-    statusBar()->addWidget(m_positionLabel);
-    statusBar()->addWidget(m_selectionLabel, 1);
+    statusBar()->addWidget(m_branchIconLabel);
+    statusBar()->addWidget(m_branchLabel);
+    statusBar()->addWidget(m_selectionLabel);
+    statusBar()->addPermanentWidget(m_positionLabel);
+    statusBar()->addPermanentWidget(m_encodingButton);
+    statusBar()->addPermanentWidget(m_eolButton);
     statusBar()->addPermanentWidget(m_syntaxLabel);
-    statusBar()->addPermanentWidget(m_eolLabel);
-    statusBar()->addPermanentWidget(m_encodingLabel);
     statusBar()->addPermanentWidget(m_lspStatusLabel);
 
+    m_branchIconLabel->hide();
+    m_branchLabel->hide();
+    m_selectionLabel->hide();
+    m_lspStatusLabel->hide();
+
+    refreshIcons();
     updateLSPStatus();
+}
+
+MainWindow::~MainWindow()
+{
+    // Pending branch lookups report into members that are about to be
+    // destroyed; detach them before QObject deletes (and kills) the processes.
+    for (QProcess *process : findChildren<QProcess *>(QStringLiteral("branchLookup"), Qt::FindDirectChildrenOnly)) {
+        process->disconnect(this);
+        process->kill();
+        process->waitForFinished(1000);
+    }
+}
+
+void MainWindow::updateBranch()
+{
+    if (!m_branchLabel)
+        return;
+    const int request = ++m_branchRequest;
+    Document *document = currentDocument();
+    const QString directory = document && !document->filePath().isEmpty()
+        ? QFileInfo(document->filePath()).absolutePath()
+        : QString();
+
+    auto show = [this](const QString &branch) {
+        m_branchLabel->setText(branch);
+        m_branchLabel->setVisible(!branch.isEmpty());
+        m_branchIconLabel->setVisible(!branch.isEmpty());
+    };
+    if (directory.isEmpty()) {
+        show(QString());
+        return;
+    }
+    auto cached = m_branchCache.constFind(directory);
+    if (cached != m_branchCache.constEnd()) {
+        show(cached.value());
+        return;
+    }
+
+    // Asked asynchronously so slow repositories or network file systems never
+    // block the UI. `symbolic-ref` also names unborn branches; a detached HEAD
+    // falls back to the short commit.
+    auto finish = [this, request, directory, show](const QString &branch) {
+        m_branchCache.insert(directory, branch);
+        if (request == m_branchRequest)
+            show(branch);
+    };
+    auto runGit = [this, directory](const QStringList &args, auto onDone) {
+        auto *process = new QProcess(this);
+        process->setObjectName(QStringLiteral("branchLookup"));
+        process->setWorkingDirectory(directory);
+        QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
+        env.insert(QStringLiteral("LC_ALL"), QStringLiteral("C"));
+        env.insert(QStringLiteral("GIT_TERMINAL_PROMPT"), QStringLiteral("0"));
+        process->setProcessEnvironment(env);
+        connect(process, &QProcess::finished, this, [process, onDone](int code, QProcess::ExitStatus status) {
+            const QString out = QString::fromUtf8(process->readAllStandardOutput()).trimmed();
+            process->deleteLater();
+            onDone(status == QProcess::NormalExit && code == 0 ? out : QString());
+        });
+        connect(process, &QProcess::errorOccurred, this, [process, onDone](QProcess::ProcessError error) {
+            if (error != QProcess::FailedToStart)
+                return;
+            process->deleteLater();
+            onDone(QString());
+        });
+        process->start(QStringLiteral("git"), args);
+    };
+    runGit({QStringLiteral("symbolic-ref"), QStringLiteral("--short"), QStringLiteral("-q"), QStringLiteral("HEAD")},
+           [this, runGit, finish](const QString &branch) {
+               if (!branch.isEmpty()) {
+                   finish(branch);
+                   return;
+               }
+               runGit({QStringLiteral("rev-parse"), QStringLiteral("--short"), QStringLiteral("HEAD")},
+                      [this, finish](const QString &commit) {
+                          finish(commit.isEmpty() ? QString() : tr("(detached %1)").arg(commit));
+                      });
+           });
 }
 
 // ---------------------------------------------------------------------------
@@ -821,6 +934,17 @@ Document *MainWindow::addDocument()
 {
     auto *document = new Document(m_tabs);
     const int index = m_tabs->addTab(document, document->displayName());
+    auto *closeButton = new TabCloseButton(m_tabs->tabBar());
+    m_tabs->tabBar()->setTabButton(index, QTabBar::RightSide, closeButton);
+    connect(closeButton, &QAbstractButton::clicked, this, [this, closeButton] {
+        // Resolve the index at click time: tabs can be reordered by dragging.
+        for (int i = 0; i < m_tabs->count(); ++i) {
+            if (m_tabs->tabBar()->tabButton(i, QTabBar::RightSide) == closeButton) {
+                closeTab(i);
+                return;
+            }
+        }
+    });
     m_tabs->setCurrentIndex(index);
 
     Editor *editor = document->editor();
@@ -865,6 +989,7 @@ Document *MainWindow::addDocument()
         if (document == currentDocument()) {
             updateWindowTitle();
             updateStatus();
+            updateBranch();
         }
     });
     connect(editor, &QPlainTextEdit::cursorPositionChanged, this, [this, document] {
@@ -975,9 +1100,15 @@ void MainWindow::refreshTabTitle(Document *document)
     const int index = m_tabs->indexOf(document);
     if (index < 0)
         return;
-    const QString title = document->displayName() + (document->isModified() ? QStringLiteral(" *")
-                                                                           : QString());
-    m_tabs->setTabText(index, title);
+    // Tabs are capped at 240 px by the style sheet: 12 px padding on each side
+    // plus the 18 px close/modified button leaves about 190 px for the name.
+    QFont tabFont = m_tabs->tabBar()->font();
+    tabFont.setPixelSize(13);
+    m_tabs->setTabText(index, QFontMetrics(tabFont).elidedText(document->displayName(),
+                                                               Qt::ElideMiddle, 190));
+    if (auto *button = qobject_cast<TabCloseButton *>(
+            m_tabs->tabBar()->tabButton(index, QTabBar::RightSide)))
+        button->setModified(document->isModified());
     m_tabs->setTabToolTip(index, document->filePath().isEmpty()
                                    ? tr("Not saved yet")
                                    : QDir::toNativeSeparators(document->filePath()));
@@ -1170,21 +1301,35 @@ void MainWindow::updateWindowTitle()
     if (!document) {
         setWindowTitle(tr("Papiro") + suffix);
         setWindowModified(false);
-        return;
+    } else {
+        setWindowTitle(tr("%1[*] - Papiro").arg(document->displayName()) + suffix);
+        setWindowModified(document->isModified());
     }
-    setWindowTitle(tr("%1[*] - Papiro").arg(document->displayName()) + suffix);
-    setWindowModified(document->isModified());
+    updateTitleBarText();
+}
+
+void MainWindow::updateTitleBarText()
+{
+#ifdef Q_OS_WIN
+    // The Windows (Mica) title bar keeps its startup behavior.
+    return;
+#endif
+    if (!m_fluentTitleBar)
+        return;
+    QString title = windowTitle();
+    title.replace(QStringLiteral("[*]"), isWindowModified() ? QStringLiteral("*") : QString());
+    m_fluentTitleBar->setWindowTitle(title);
 }
 
 void MainWindow::updateStatus()
 {
     Document *document = currentDocument();
+    m_positionLabel->setVisible(document != nullptr);
+    m_encodingButton->setVisible(document != nullptr);
+    m_eolButton->setVisible(document != nullptr);
+    m_syntaxLabel->setVisible(document != nullptr);
     if (!document) {
-        m_positionLabel->clear();
-        m_selectionLabel->clear();
-        m_encodingLabel->clear();
-        m_eolLabel->clear();
-        m_syntaxLabel->clear();
+        m_selectionLabel->hide();
         return;
     }
 
@@ -1193,9 +1338,10 @@ void MainWindow::updateStatus()
     const int selected = cursor.selectedText().size();
 
     m_positionLabel->setText(tr("Ln %1, Col %2").arg(editor->currentLine()).arg(editor->currentColumn()));
-    m_selectionLabel->setText(selected > 0 ? tr("Sel %1").arg(selected) : QString());
-    m_encodingLabel->setText(encodingName(document->encoding()));
-    m_eolLabel->setText(lineEndingName(document->lineEnding()));
+    m_selectionLabel->setText(selected > 0 ? tr("%n selected", "", selected) : QString());
+    m_selectionLabel->setVisible(selected > 0);
+    m_encodingButton->setText(encodingName(document->encoding()));
+    m_eolButton->setText(lineEndingName(document->lineEnding()));
 
     const QString fileName = document->filePath();
     const SyntaxDefinition *definition = fileName.isEmpty()
@@ -2015,6 +2161,8 @@ void MainWindow::openPreferences()
     current.searchRegex = m_searchRegex;
     current.searchWrap = m_searchWrap;
     current.largeFileThresholdMB = m_largeFileThresholdMB;
+    current.useSystemTitleBar =
+        QSettings().value(QStringLiteral("appearance/useSystemTitleBar"), false).toBool();
 
     PreferencesDialog dialog(current, this);
     if (dialog.exec() != QDialog::Accepted)
@@ -2044,6 +2192,9 @@ void MainWindow::applyPreferences(const Preferences &preferences)
         m_restoreSessionAction->setChecked(preferences.restoreSession);
     if (preferences.largeFileThresholdMB != m_largeFileThresholdMB)
         m_largeFileThresholdMB = preferences.largeFileThresholdMB;
+
+    // Read by setupFluentTitleBar() at the next start.
+    QSettings().setValue(QStringLiteral("appearance/useSystemTitleBar"), preferences.useSystemTitleBar);
 
     const QString themeKey = Theme::key(preferences.theme);
     if (themeKey != Theme::key(Theme::mode())) {
@@ -2606,6 +2757,7 @@ void MainWindow::startMacroRecording()
         m_recordMacroAction->setEnabled(false);
         m_stopRecordMacroAction->setEnabled(true);
         m_playMacroAction->setEnabled(false);
+        refreshIcons();
         statusBar()->showMessage(tr("Macro recording started..."), 3000);
     }
 }
@@ -2619,6 +2771,7 @@ void MainWindow::stopMacroRecording()
     m_recordMacroAction->setEnabled(true);
     m_stopRecordMacroAction->setEnabled(false);
     m_playMacroAction->setEnabled(true);
+    refreshIcons();
 
     if (macro && !macro->actions().isEmpty()) {
         const bool saved = m_macroManager->saveToDirectory(MacroManager::defaultDirectory());
@@ -2764,11 +2917,25 @@ void MainWindow::unregisterAllCustomShortcuts()
 // Clip Library
 // ---------------------------------------------------------------------------
 
+namespace {
+
+// Dock headers are drawn in small caps style (uppercase), while the View menu
+// toggle keeps the normal title. QDockWidget copies its window title into the
+// toggle action on every title change, so set the action text afterwards.
+void setDockTitle(QDockWidget *dock, const QString &title)
+{
+    dock->setWindowTitle(title.toUpper());
+    dock->toggleViewAction()->setText(title);
+}
+
+} // namespace
+
 void MainWindow::createDockWidgets()
 {
     // File explorer on the left.
     m_fileExplorer = new FileExplorerWidget(this);
-    m_fileExplorerDock = new QDockWidget(tr("File Explorer"), this);
+    m_fileExplorerDock = new QDockWidget(this);
+    setDockTitle(m_fileExplorerDock, tr("File Explorer"));
     m_fileExplorerDock->setObjectName(QStringLiteral("FileExplorerDock"));
     m_fileExplorerDock->setWidget(m_fileExplorer);
     m_fileExplorerDock->setAllowedAreas(Qt::LeftDockWidgetArea | Qt::RightDockWidgetArea);
@@ -2795,6 +2962,7 @@ void MainWindow::createDockWidgets()
     // Output pane for external tools.
     m_outputView = new QTextBrowser(this);
     m_outputView->setReadOnly(true);
+    m_outputView->setFrameShape(QFrame::NoFrame);
     m_outputView->setLineWrapMode(QTextEdit::NoWrap);
     m_outputView->setOpenLinks(false); // We handle anchorClicked ourselves
     QFont outputFont = QFontDatabase::systemFont(QFontDatabase::FixedFont);
@@ -2833,7 +3001,8 @@ void MainWindow::createDockWidgets()
         }
     });
 
-    m_outputDock = new QDockWidget(tr("Output"), this);
+    m_outputDock = new QDockWidget(this);
+    setDockTitle(m_outputDock, tr("Output"));
     m_outputDock->setObjectName(QStringLiteral("OutputDock"));
     m_outputDock->setWidget(m_outputView);
     m_outputDock->setAllowedAreas(Qt::BottomDockWidgetArea | Qt::TopDockWidgetArea);
@@ -2849,6 +3018,7 @@ void MainWindow::createDockWidgets()
     // Search results pane, sharing the bottom area with the output pane.
     m_searchResultsView = new QTreeWidget(this);
     m_searchResultsView->setObjectName(QStringLiteral("SearchResultsView"));
+    m_searchResultsView->setFrameShape(QFrame::NoFrame);
     m_searchResultsView->setColumnCount(3);
     m_searchResultsView->setHeaderLabels({tr("Line"), tr("Col"), tr("Text")});
     m_searchResultsView->setRootIsDecorated(true);
@@ -2857,7 +3027,8 @@ void MainWindow::createDockWidgets()
     m_searchResultsView->setSelectionMode(QAbstractItemView::SingleSelection);
     m_searchResultsView->header()->setStretchLastSection(true);
 
-    m_searchResultsDock = new QDockWidget(tr("Search Results"), this);
+    m_searchResultsDock = new QDockWidget(this);
+    setDockTitle(m_searchResultsDock, tr("Search Results"));
     m_searchResultsDock->setObjectName(QStringLiteral("SearchResultsDock"));
     m_searchResultsDock->setWidget(m_searchResultsView);
     m_searchResultsDock->setAllowedAreas(Qt::BottomDockWidgetArea | Qt::TopDockWidgetArea);
@@ -2876,7 +3047,8 @@ void MainWindow::createDockWidgets()
     m_clipLibraryWidget = new ClipLibraryWidget(m_clipLibrary, this);
     m_clipLibraryWidget->setEditor(currentEditor());
 
-    m_clipLibraryDock = new QDockWidget(tr("Clip Library"), this);
+    m_clipLibraryDock = new QDockWidget(this);
+    setDockTitle(m_clipLibraryDock, tr("Clip Library"));
     m_clipLibraryDock->setObjectName(QStringLiteral("ClipLibraryDock"));
     m_clipLibraryDock->setWidget(m_clipLibraryWidget);
     m_clipLibraryDock->setAllowedAreas(Qt::LeftDockWidgetArea | Qt::RightDockWidgetArea);
@@ -3394,6 +3566,7 @@ void MainWindow::setTheme(const QString &key)
 {
     const Theme::Mode mode = Theme::fromKey(key);
     Theme::apply(mode);
+    refreshIcons();
 
     QSettings settings;
     settings.setValue(QStringLiteral("ui/theme"), Theme::key(mode));
@@ -3409,6 +3582,34 @@ void MainWindow::setTheme(const QString &key)
     updateStatus();
 }
 
+void MainWindow::refreshIcons()
+{
+    if (!m_newAction)
+        return;
+    const bool recording = m_macroManager && m_macroManager->recordingMacro();
+    const QColor danger = Theme::tokenColor(Theme::mode(), QStringLiteral("danger"));
+
+    m_newAction->setIcon(Theme::icon(QStringLiteral("file-plus")));
+    m_openAction->setIcon(Theme::icon(QStringLiteral("folder-open")));
+    m_saveAction->setIcon(Theme::icon(QStringLiteral("save")));
+    m_undoAction->setIcon(Theme::icon(QStringLiteral("undo-2")));
+    m_redoAction->setIcon(Theme::icon(QStringLiteral("redo-2")));
+    m_cutAction->setIcon(Theme::icon(QStringLiteral("scissors")));
+    m_copyAction->setIcon(Theme::icon(QStringLiteral("copy")));
+    m_pasteAction->setIcon(Theme::icon(QStringLiteral("clipboard-paste")));
+    m_findAction->setIcon(Theme::icon(QStringLiteral("search")));
+    m_replaceAction->setIcon(Theme::icon(QStringLiteral("replace")));
+    m_recordMacroAction->setIcon(recording ? Theme::icon(QStringLiteral("circle"), danger)
+                                           : Theme::icon(QStringLiteral("circle")));
+    m_stopRecordMacroAction->setIcon(Theme::icon(QStringLiteral("square")));
+    m_playMacroAction->setIcon(Theme::icon(QStringLiteral("play")));
+    if (m_fluentTitleBar)
+        m_fluentTitleBar->refreshIcons();
+    if (m_branchIconLabel)
+        m_branchIconLabel->setPixmap(Theme::icon(QStringLiteral("git-branch"))
+                                         .pixmap(QSize(14, 14), devicePixelRatioF()));
+}
+
 void MainWindow::applyFluentStyle()
 {
     // Apply Fluent QSS based on current theme
@@ -3417,15 +3618,15 @@ void MainWindow::applyFluentStyle()
     // Configure tab widget for Fluent style
     m_tabs->setDocumentMode(false);
     m_tabs->setTabPosition(QTabWidget::North);
-    m_tabs->setElideMode(Qt::ElideRight);
+    m_tabs->setElideMode(Qt::ElideNone);
     m_tabs->setUsesScrollButtons(true);
     m_tabs->setIconSize(QSize(16, 16));
 
     // Configure main toolbar
     auto *mainToolbar = findChild<QToolBar *>(QStringLiteral("MainToolbar"));
     if (mainToolbar) {
-        mainToolbar->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-        mainToolbar->setIconSize(QSize(18, 18));
+        mainToolbar->setToolButtonStyle(Qt::ToolButtonIconOnly);
+        mainToolbar->setIconSize(QSize(16, 16));
         mainToolbar->setMovable(false);
     }
 
@@ -3441,6 +3642,16 @@ void MainWindow::applyFluentStyle()
 
 void MainWindow::setupFluentTitleBar()
 {
+#ifdef Q_OS_LINUX
+    // The preference applies at start: switching window decorations on a
+    // live window is unreliable across compositors.
+    if (QSettings().value(QStringLiteral("appearance/useSystemTitleBar"), false).toBool())
+        return;
+#elif !defined(Q_OS_WIN)
+    // macOS and others keep the native frame and menu bar.
+    return;
+#endif
+
     m_fluentTitleBar = new FluentTitleBar(this);
     m_fluentTitleBar->setWindowTitle(windowTitle());
     m_fluentTitleBar->setWindowIcon(windowIcon());
@@ -3457,12 +3668,28 @@ void MainWindow::setupFluentTitleBar()
     m_fluentTitleBar->setMenuBar(menuBar());
     setMenuWidget(m_fluentTitleBar);
 #else
-    // On Linux/macOS: use native window frame and menu bar
-    // FluentTitleBar is only needed for Windows Mica integration
-    m_fluentTitleBar->hide();
-    m_fluentTitleBar->deleteLater();
-    m_fluentTitleBar = nullptr;
+    // Linux: one row with icon, menu, title and window buttons in a frameless
+    // window. Reparenting the menu bar into the title bar releases it from the
+    // main window layout, so setMenuWidget() does not delete it.
+    m_fluentTitleBar->setMenuBar(menuBar());
+    setMenuWidget(m_fluentTitleBar);
+    setWindowFlag(Qt::FramelessWindowHint, true);
+    new FramelessResizer(this);
+    updateTitleBarText();
 #endif
+}
+
+void MainWindow::changeEvent(QEvent *event)
+{
+    QMainWindow::changeEvent(event);
+    if (event->type() == QEvent::ActivationChange) {
+        // The branch may have changed outside Papiro (e.g. `git checkout` in a
+        // terminal) while the window was in the background.
+        m_branchCache.clear();
+        updateBranch();
+    }
+    if (event->type() == QEvent::WindowStateChange && m_fluentTitleBar)
+        m_fluentTitleBar->updateMaximizeButton();
 }
 
 void MainWindow::setLanguage(const QString &locale)
@@ -3498,6 +3725,7 @@ void MainWindow::updateLSPStatus()
     Document *document = currentDocument();
     if (!document) {
         m_lspStatusLabel->clear();
+        m_lspStatusLabel->hide();
         return;
     }
 
@@ -3505,6 +3733,7 @@ void MainWindow::updateLSPStatus()
     LSPClient *client = editor->lspClient();
     if (!client) {
         m_lspStatusLabel->clear();
+        m_lspStatusLabel->hide();
         return;
     }
 
@@ -3535,6 +3764,7 @@ void MainWindow::updateLSPStatus()
 
     m_lspStatusLabel->setText(text);
     m_lspStatusLabel->setStyleSheet(style);
+    m_lspStatusLabel->setVisible(!text.isEmpty());
 }
 
 void MainWindow::openLSPPreferences()

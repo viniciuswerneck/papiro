@@ -138,6 +138,7 @@ void ClipLibraryWidget::setupUi() {
     // Tree view
     m_treeView = new QTreeView(this);
     m_treeView->setHeaderHidden(true);
+    m_treeView->setFrameShape(QFrame::NoFrame);
     m_treeView->setRootIsDecorated(false);
     m_treeView->setAlternatingRowColors(true);
     m_treeView->setSelectionMode(QAbstractItemView::SingleSelection);

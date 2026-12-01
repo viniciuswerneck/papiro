@@ -26,14 +26,14 @@
 
 #### AppImage (recommended, universal)
 ```bash
-wget https://github.com/viniciuswerneck/papiro/releases/latest/download/Papiro-0.4.2-x86_64.AppImage
+wget https://github.com/viniciuswerneck/papiro/releases/latest/download/Papiro-0.5.0-x86_64.AppImage
 chmod +x Papiro-*.AppImage
 ./Papiro-*.AppImage
 ```
 
 #### Debian/Ubuntu (.deb)
 ```bash
-wget https://github.com/viniciuswerneck/papiro/releases/latest/download/papiro_0.4.2_amd64.deb
+wget https://github.com/viniciuswerneck/papiro/releases/latest/download/papiro_0.5.0_amd64.deb
 sudo apt install ./papiro_*.deb
 ```
 
@@ -48,10 +48,10 @@ yay -S papiro  # or paru -S papiro
 ### Windows
 
 #### Installer (QtIFW)
-Download `Papiro-0.4.2-windows-x64.exe` from [Releases](https://github.com/viniciuswerneck/papiro/releases), run it.
+Download `Papiro-0.5.0-windows-x64.exe` from [Releases](https://github.com/viniciuswerneck/papiro/releases), run it.
 
 #### Portable ZIP
-Download `Papiro-0.4.2-windows-x64-portable.zip`, extract anywhere, run `Papiro.exe`.
+Download `Papiro-0.5.0-windows-x64-portable.zip`, extract anywhere, run `Papiro.exe`.
 
 ### Build from Source
 ```bash
@@ -139,6 +139,9 @@ cmake --build build --config Release -j$(nproc)
 - **Fluent Design** styling driven by design tokens (`resources/themes/fluent.json`) and a stylesheet (`fluent.qss`)
 - **Light / Dark** themes with instant switching (View → Theme)
 - **Custom Fluent title bar** with Mica on Windows
+- **Compact "modern TextPad" layout**: icon-only toolbar, VS Code-style tabs (● marks unsaved changes), borderless editor, slim status bar with Git branch and clickable encoding / line ending
+- **One-row title bar on Linux**: icon, menu, title and window buttons in a single row (frameless window, resizable from any edge). Prefer your desktop's own title bar? Preferences → Appearance → *Use the system title bar* (applies after restarting)
+- **Icons** from [Lucide](https://lucide.dev) (ISC license), tinted by the current theme
 - **Syntax colors** adapt per theme (keyword, comment, string, number, etc.)
 - **No flash** — palette applied before window shows
 - **Persisted** in QSettings

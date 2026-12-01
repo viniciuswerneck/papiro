@@ -26,14 +26,14 @@
 
 #### AppImage (recomendado, universal)
 ```bash
-wget https://github.com/viniciuswerneck/papiro/releases/latest/download/Papiro-0.4.2-x86_64.AppImage
+wget https://github.com/viniciuswerneck/papiro/releases/latest/download/Papiro-0.5.0-x86_64.AppImage
 chmod +x Papiro-*.AppImage
 ./Papiro-*.AppImage
 ```
 
 #### Debian/Ubuntu (.deb)
 ```bash
-wget https://github.com/viniciuswerneck/papiro/releases/latest/download/papiro_0.4.2_amd64.deb
+wget https://github.com/viniciuswerneck/papiro/releases/latest/download/papiro_0.5.0_amd64.deb
 sudo apt install ./papiro_*.deb
 ```
 
@@ -48,10 +48,10 @@ yay -S papiro  # ou paru -S papiro
 ### Windows
 
 #### Instalador (QtIFW)
-Baixe `Papiro-0.4.2-windows-x64.exe` em [Releases](https://github.com/viniciuswerneck/papiro/releases) e execute.
+Baixe `Papiro-0.5.0-windows-x64.exe` em [Releases](https://github.com/viniciuswerneck/papiro/releases) e execute.
 
 #### ZIP Portátil
-Baixe `Papiro-0.4.2-windows-x64-portable.zip`, extraia em qualquer lugar, execute `Papiro.exe`.
+Baixe `Papiro-0.5.0-windows-x64-portable.zip`, extraia em qualquer lugar, execute `Papiro.exe`.
 
 ### Compilar do Código-Fonte
 ```bash
@@ -135,6 +135,9 @@ cmake --build build --config Release -j$(nproc)
 - **Fluent Design** com design tokens (`resources/themes/fluent.json`) e folha de estilo (`fluent.qss`)
 - **Claro / Escuro** com troca instantânea (Exibir → Tema)
 - **Barra de título Fluent** com Mica no Windows
+- **Layout compacto "TextPad moderno"**: barra de ferramentas só com ícones, abas no estilo VS Code (● indica alterações não salvas), editor sem bordas, barra de status enxuta com o branch do Git e codificação / final de linha clicáveis
+- **Barra de título de uma linha no Linux**: ícone, menu, título e botões da janela numa só linha (janela sem moldura, redimensionável por qualquer borda). Prefere a barra do seu desktop? Preferências → Aparência → *Usar a barra de título do sistema* (vale após reiniciar)
+- **Ícones** do [Lucide](https://lucide.dev) (licença ISC), coloridos conforme o tema
 - **Cores de sintaxe** adaptam-se por tema (keyword, comment, string, number, etc.)
 - **Sem "flash"** — paleta aplicada antes da janela abrir
 - **Persistido** em QSettings

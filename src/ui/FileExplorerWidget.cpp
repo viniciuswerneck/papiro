@@ -234,6 +234,7 @@ FileExplorerWidget::FileExplorerWidget(QWidget *parent)
 
     m_tree->setModel(m_model);
     m_tree->setHeaderHidden(true);
+    m_tree->setFrameShape(QFrame::NoFrame);
     m_tree->setAnimated(true);
     m_tree->setSortingEnabled(true);
     m_tree->sortByColumn(0, Qt::AscendingOrder);

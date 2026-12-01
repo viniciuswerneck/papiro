@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.5.0] - 2026-12-01
+### Changed
+- New compact "modern TextPad" look in both themes, with all layer colors driven by the `fluent.json` tokens
+- Icon-only toolbar (16 px icons, tooltips with shortcuts); the macro record icon turns red while recording
+- VS Code-style tabs: flat, accent line on the active tab, ● instead of `*` for unsaved changes, long names shortened in the middle (full path in the tooltip)
+- Borderless editor with a gutter on the same layer; the current line number is highlighted
+- Status bar: Git branch, selection count, `Ln, Col`, clickable encoding and line-ending menus, syntax and LSP state; empty items are hidden
+- Dock panels: small uppercase headers, frameless views, compact filter inputs
+
+### Added
+- Linux: one-row frameless title bar (icon, menu, title, window buttons), resizable from every edge and corner; Preferences → Appearance → "Use the system title bar" restores the native frame after a restart
+- Icons from [Lucide](https://lucide.dev) (ISC license), embedded and tinted by the theme; license installed as `share/doc/papiro/LICENSE.lucide`
+
+### Fixed
+- Git branch/status for files in a subdirectory of a repository came from the repository Papiro was started in
+- Tab names were elided too early (e.g. "TabCloseButton....") even with room to spare
+
 ## [0.4.2] - 2026-11-09
 ### Fixed
 - Dark theme: the tab close button (X) was invisible because the SVG `currentColor` rendered as black; the dark theme now uses a white icon variant

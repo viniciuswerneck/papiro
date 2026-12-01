@@ -1,5 +1,7 @@
 #include "ui/FluentTitleBar.h"
 
+#include "ui/Theme.h"
+
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QToolButton>
@@ -9,6 +11,9 @@
 #include <QWindow>
 #include <QMenuBar>
 #include <QWidgetAction>
+#include <QPainter>
+#include <QPixmap>
+#include <QResizeEvent>
 
 #ifdef Q_OS_WIN
 #include <windows.h>
@@ -22,8 +27,17 @@ FluentTitleBar::FluentTitleBar(QWidget *parent)
     : QWidget(parent)
 {
     setObjectName(QStringLiteral("FluentTitleBar"));
+#ifdef Q_OS_WIN
     setFixedHeight(40);
+#else
+    setFixedHeight(32);
+#endif
     setAttribute(Qt::WA_StyledBackground, true);
+#ifndef Q_OS_WIN
+    // fluent.qss styles the one-row title bar through this property, so the
+    // Windows (Mica) title bar keeps its own look.
+    setProperty("oneRow", true);
+#endif
 
     setupUI();
     setupWindowControls();
@@ -35,27 +49,54 @@ FluentTitleBar::FluentTitleBar(QWidget *parent)
 
 void FluentTitleBar::setupUI()
 {
+#ifdef Q_OS_WIN
+    const int controlHeight = 40;
+#else
+    const int controlHeight = 32;
+#endif
     auto *layout = new QHBoxLayout(this);
+#ifdef Q_OS_WIN
     layout->setContentsMargins(12, 0, 8, 0);
     layout->setSpacing(8);
+#else
+    layout->setContentsMargins(8, 0, 0, 0);
+    layout->setSpacing(4);
+#endif
 
     // Window icon
     m_iconLabel = new QLabel(this);
+    m_iconLabel->setObjectName(QStringLiteral("TitleBarIcon"));
     m_iconLabel->setFixedSize(16, 16);
     m_iconLabel->setScaledContents(true);
-    layout->addWidget(m_iconLabel);
 
     // Window title
     m_titleLabel = new QLabel(this);
     m_titleLabel->setObjectName(QStringLiteral("TitleLabel"));
+#ifdef Q_OS_WIN
     m_titleLabel->setFont(QFont("Segoe UI Variable", 12, QFont::Medium));
     m_titleLabel->setStyleSheet("color: #1B1B1B;");
-    layout->addWidget(m_titleLabel);
+#else
+    m_titleLabel->setAlignment(Qt::AlignCenter);
+    m_titleLabel->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+    m_titleLabel->setMinimumWidth(0);
+    m_titleLabel->setAttribute(Qt::WA_TransparentForMouseEvents);
+#endif
 
-    // Menu bar container (stretch)
+    // Menu bar container
     m_menuBarContainer = new QWidget(this);
+    m_menuBarContainer->setObjectName(QStringLiteral("TitleBarMenuContainer"));
+#ifdef Q_OS_WIN
     m_menuBarContainer->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+    layout->addWidget(m_iconLabel);
+    layout->addWidget(m_titleLabel);
     layout->addWidget(m_menuBarContainer, 1);
+#else
+    // One row: icon, menu, centered title, window buttons.
+    m_menuBarContainer->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Preferred);
+    layout->addWidget(m_iconLabel);
+    layout->addWidget(m_menuBarContainer);
+    layout->addWidget(m_titleLabel, 1);
+#endif
 
     // Window control buttons
     auto *controlsLayout = new QHBoxLayout();
@@ -65,7 +106,7 @@ void FluentTitleBar::setupUI()
     // Minimize
     m_minimizeButton = new QToolButton(this);
     m_minimizeButton->setObjectName(QStringLiteral("MinimizeButton"));
-    m_minimizeButton->setFixedSize(46, 40);
+    m_minimizeButton->setFixedSize(46, controlHeight);
     m_minimizeButton->setToolTip(tr("Minimize"));
     m_minimizeButton->setIcon(style()->standardIcon(QStyle::SP_TitleBarMinButton));
     m_minimizeButton->setIconSize(QSize(10, 10));
@@ -75,7 +116,7 @@ void FluentTitleBar::setupUI()
     // Maximize/Restore
     m_maximizeButton = new QToolButton(this);
     m_maximizeButton->setObjectName(QStringLiteral("MaximizeButton"));
-    m_maximizeButton->setFixedSize(46, 40);
+    m_maximizeButton->setFixedSize(46, controlHeight);
     m_maximizeButton->setToolTip(tr("Maximize"));
     m_maximizeButton->setIcon(style()->standardIcon(QStyle::SP_TitleBarMaxButton));
     m_maximizeButton->setIconSize(QSize(10, 10));
@@ -85,7 +126,7 @@ void FluentTitleBar::setupUI()
     // Close
     m_closeButton = new QToolButton(this);
     m_closeButton->setObjectName(QStringLiteral("CloseButton"));
-    m_closeButton->setFixedSize(46, 40);
+    m_closeButton->setFixedSize(46, controlHeight);
     m_closeButton->setToolTip(tr("Close"));
     m_closeButton->setIcon(style()->standardIcon(QStyle::SP_TitleBarCloseButton));
     m_closeButton->setIconSize(QSize(10, 10));
@@ -93,10 +134,22 @@ void FluentTitleBar::setupUI()
     controlsLayout->addWidget(m_closeButton);
 
     layout->addLayout(controlsLayout);
+
+#ifndef Q_OS_WIN
+    for (QToolButton *button : {m_minimizeButton, m_maximizeButton, m_closeButton}) {
+        button->setFocusPolicy(Qt::NoFocus);
+        button->setAutoRaise(true);
+    }
+    refreshIcons();
+#endif
 }
 
 void FluentTitleBar::setupWindowControls()
 {
+#ifndef Q_OS_WIN
+    // Styled by fluent.qss (FluentTitleBar rules) from theme tokens.
+    return;
+#endif
     // Style the buttons with Fluent design
     QString buttonStyle = R"(
         QToolButton#MinimizeButton,
@@ -137,7 +190,123 @@ void FluentTitleBar::setupWindowControls()
 
 void FluentTitleBar::setWindowTitle(const QString &title)
 {
+#ifdef Q_OS_WIN
     m_titleLabel->setText(title);
+#else
+    m_fullTitle = title;
+    m_titleLabel->setToolTip(title);
+    updateTitleText();
+#endif
+}
+
+void FluentTitleBar::updateTitleText()
+{
+    m_titleLabel->setText(m_titleLabel->fontMetrics().elidedText(
+        m_fullTitle, Qt::ElideMiddle, qMax(0, m_titleLabel->width() - 16)));
+}
+
+void FluentTitleBar::resizeEvent(QResizeEvent *event)
+{
+    QWidget::resizeEvent(event);
+#ifndef Q_OS_WIN
+    updateTitleText();
+#endif
+}
+
+void FluentTitleBar::changeEvent(QEvent *event)
+{
+    QWidget::changeEvent(event);
+#ifndef Q_OS_WIN
+    if (event->type() == QEvent::ActivationChange && m_titleLabel) {
+        // Dim the title while the window is in the background (QSS uses the
+        // "active" property).
+        m_titleLabel->setProperty("active", isActiveWindow());
+        m_titleLabel->style()->unpolish(m_titleLabel);
+        m_titleLabel->style()->polish(m_titleLabel);
+    }
+#endif
+}
+
+bool FluentTitleBar::startWindowMove()
+{
+    QWindow *handle = window()->windowHandle();
+    return handle && handle->startSystemMove();
+}
+
+bool FluentTitleBar::isDragArea(const QPoint &pos) const
+{
+    if (!rect().contains(pos))
+        return false;
+    for (const QToolButton *button : {m_minimizeButton, m_maximizeButton, m_closeButton}) {
+        if (button->isVisible() && button->geometry().contains(pos))
+            return false;
+    }
+    if (m_menuBar && m_menuBar->isVisible()) {
+        const QPoint inMenu = m_menuBar->mapFrom(this, pos);
+        if (m_menuBar->rect().contains(inMenu) && m_menuBar->actionAt(inMenu))
+            return false;
+    }
+    return true;
+}
+
+namespace {
+
+enum class Glyph { Minimize, Maximize, Restore, Close };
+
+QPixmap glyphPixmap(Glyph glyph, const QColor &color, qreal dpr)
+{
+    const int size = 10;
+    QPixmap pixmap(QSize(size, size) * dpr);
+    pixmap.setDevicePixelRatio(dpr);
+    pixmap.fill(Qt::transparent);
+    QPainter painter(&pixmap);
+    painter.setRenderHint(QPainter::Antialiasing);
+    QPen pen(color, 1.0);
+    pen.setCapStyle(Qt::FlatCap);
+    painter.setPen(pen);
+    painter.setBrush(Qt::NoBrush);
+    switch (glyph) {
+    case Glyph::Minimize:
+        painter.drawLine(QPointF(0, 5.5), QPointF(10, 5.5));
+        break;
+    case Glyph::Maximize:
+        painter.drawRect(QRectF(0.5, 0.5, 9, 9));
+        break;
+    case Glyph::Restore:
+        painter.drawRect(QRectF(0.5, 2.5, 7, 7));
+        painter.drawPolyline(QPolygonF({QPointF(2.5, 2.5), QPointF(2.5, 0.5), QPointF(9.5, 0.5),
+                                        QPointF(9.5, 7.5), QPointF(7.5, 7.5)}));
+        break;
+    case Glyph::Close:
+        painter.drawLine(QPointF(0.5, 0.5), QPointF(9.5, 9.5));
+        painter.drawLine(QPointF(9.5, 0.5), QPointF(0.5, 9.5));
+        break;
+    }
+    return pixmap;
+}
+
+QIcon glyphIcon(Glyph glyph, const QColor &normal, const QColor &active)
+{
+    QIcon icon;
+    for (qreal dpr : {1.0, 1.25, 1.5, 2.0, 3.0}) {
+        icon.addPixmap(glyphPixmap(glyph, normal, dpr), QIcon::Normal);
+        icon.addPixmap(glyphPixmap(glyph, active, dpr), QIcon::Active);
+    }
+    return icon;
+}
+
+} // namespace
+
+void FluentTitleBar::refreshIcons()
+{
+#ifndef Q_OS_WIN
+    const Theme::Mode mode = Theme::mode();
+    const QColor normal = Theme::tokenColor(mode, QStringLiteral("textPrimary"));
+    const bool maximized = window() && window()->isMaximized();
+    m_minimizeButton->setIcon(glyphIcon(Glyph::Minimize, normal, normal));
+    m_maximizeButton->setIcon(glyphIcon(maximized ? Glyph::Restore : Glyph::Maximize, normal, normal));
+    m_closeButton->setIcon(glyphIcon(Glyph::Close, normal, QColor(Qt::white)));
+#endif
 }
 
 void FluentTitleBar::setWindowIcon(const QIcon &icon)
@@ -153,6 +322,7 @@ void FluentTitleBar::setWindowIcon(const QIcon &icon)
 void FluentTitleBar::setMenuBar(QMenuBar *menuBar)
 {
     if (!menuBar) return;
+    m_menuBar = menuBar;
 
     // Clear existing layout
     QLayout *oldLayout = m_menuBarContainer->layout();
@@ -179,6 +349,7 @@ void FluentTitleBar::updateMaximizeButton()
     if (!window) return;
 
     m_isMaximized = window->isMaximized();
+#ifdef Q_OS_WIN
     if (m_isMaximized) {
         m_maximizeButton->setIcon(style()->standardIcon(QStyle::SP_TitleBarNormalButton));
         m_maximizeButton->setToolTip(tr("Restore"));
@@ -186,6 +357,10 @@ void FluentTitleBar::updateMaximizeButton()
         m_maximizeButton->setIcon(style()->standardIcon(QStyle::SP_TitleBarMaxButton));
         m_maximizeButton->setToolTip(tr("Maximize"));
     }
+#else
+    m_maximizeButton->setToolTip(m_isMaximized ? tr("Restore") : tr("Maximize"));
+    refreshIcons();
+#endif
 }
 
 void FluentTitleBar::hideWindowControls()
@@ -278,6 +453,7 @@ bool FluentTitleBar::nativeEvent(const QByteArray &eventType, void *message, qin
     return QWidget::nativeEvent(eventType, message, result);
 }
 
+#ifdef Q_OS_WIN
 void FluentTitleBar::mousePressEvent(QMouseEvent *event)
 {
     if (event->button() == Qt::LeftButton) {
@@ -324,5 +500,50 @@ void FluentTitleBar::mouseDoubleClickEvent(QMouseEvent *event)
     }
     QWidget::mouseDoubleClickEvent(event);
 }
+#else
+void FluentTitleBar::mousePressEvent(QMouseEvent *event)
+{
+    // Only remember the press: the move starts once the pointer actually
+    // drags (as GTK does). Starting the compositor move on every press would
+    // swallow the second click of a double-click.
+    m_pressOnDragArea = event->button() == Qt::LeftButton && isDragArea(event->position().toPoint());
+    m_pressPos = event->position().toPoint();
+    if (m_pressOnDragArea) {
+        event->accept();
+        return;
+    }
+    QWidget::mousePressEvent(event);
+}
+
+void FluentTitleBar::mouseMoveEvent(QMouseEvent *event)
+{
+    if (m_pressOnDragArea && (event->buttons() & Qt::LeftButton)
+        && (event->position().toPoint() - m_pressPos).manhattanLength() >= QApplication::startDragDistance()) {
+        m_pressOnDragArea = false;
+        startWindowMove();
+        event->accept();
+        return;
+    }
+    QWidget::mouseMoveEvent(event);
+}
+
+void FluentTitleBar::mouseReleaseEvent(QMouseEvent *event)
+{
+    if (event->button() == Qt::LeftButton)
+        m_pressOnDragArea = false;
+    QWidget::mouseReleaseEvent(event);
+}
+
+void FluentTitleBar::mouseDoubleClickEvent(QMouseEvent *event)
+{
+    m_pressOnDragArea = false;
+    if (event->button() == Qt::LeftButton && isDragArea(event->position().toPoint())) {
+        emit maximizeRequested();
+        event->accept();
+        return;
+    }
+    QWidget::mouseDoubleClickEvent(event);
+}
+#endif
 
 } // namespace papiro
