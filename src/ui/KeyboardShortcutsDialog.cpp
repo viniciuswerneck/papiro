@@ -285,12 +285,6 @@ void KeyboardShortcutsDialog::setupUi() {
     m_tableView->setShowGrid(false);
     m_tableView->setItemDelegateForColumn(ShortcutsTableModel::ShortcutColumn, new ShortcutDelegate(m_tableView));
 
-    // Set column widths
-    m_tableView->horizontalHeader()->setSectionResizeMode(ShortcutsTableModel::CategoryColumn, QHeaderView::ResizeToContents);
-    m_tableView->horizontalHeader()->setSectionResizeMode(ShortcutsTableModel::ActionColumn, QHeaderView::Stretch);
-    m_tableView->horizontalHeader()->setSectionResizeMode(ShortcutsTableModel::ShortcutColumn, QHeaderView::ResizeToContents);
-    m_tableView->horizontalHeader()->setSectionResizeMode(ShortcutsTableModel::DescriptionColumn, QHeaderView::Stretch);
-
     // Set minimum width for shortcut column
     m_tableView->horizontalHeader()->setMinimumSectionSize(120);
 
@@ -354,6 +348,14 @@ void KeyboardShortcutsDialog::setupModel() {
     m_proxyModel->setDynamicSortFilter(true);
 
     m_tableView->setModel(m_proxyModel);
+
+    // Per-section resize modes need the sections to exist: setting them before
+    // the model is attached indexes an empty header and crashes.
+    QHeaderView *header = m_tableView->horizontalHeader();
+    header->setSectionResizeMode(ShortcutsTableModel::CategoryColumn, QHeaderView::ResizeToContents);
+    header->setSectionResizeMode(ShortcutsTableModel::ActionColumn, QHeaderView::Stretch);
+    header->setSectionResizeMode(ShortcutsTableModel::ShortcutColumn, QHeaderView::ResizeToContents);
+    header->setSectionResizeMode(ShortcutsTableModel::DescriptionColumn, QHeaderView::Stretch);
     m_tableView->sortByColumn(ShortcutsTableModel::CategoryColumn, Qt::AscendingOrder);
 }
 

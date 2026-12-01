@@ -32,26 +32,32 @@ jobs:
         with:
           version: '6.8.3'
           arch: win64_msvc2022_64
+          tools: 'tools_ifw'
           cache: true
 
-      - name: Install QtIFW 4.6
+      - name: Locate QtIFW
+        id: qtifw
         run: |
-          $qtifwUrl = "https://download.qt.io/official_releases/qt-installer-framework/4.6.1/QtInstallerFramework-windows-x64-4.6.1.exe"
-          $qtifwInstaller = "qtifw-installer.exe"
-          $qtifwScript = "$(Get-Location)\.github\scripts\qtifw-install.qs"
-          $qtifwDir = "C:\Qt\QtIFW-4.6"
+          # Installed by install-qt-action (tools_ifw) under its Tools folder.
+          $roots = @($env:IQTA_TOOLS, (Join-Path $env:QT_ROOT_DIR "..\..\Tools")) | Where-Object { $_ -and (Test-Path $_) }
+          $binarycreator = Get-ChildItem -Path $roots -Recurse -Filter binarycreator.exe -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $binarycreator) { throw "binarycreator.exe not found (searched: $($roots -join ', '))" }
+          Write-Host "binarycreator: $($binarycreator.FullName)"
+          "binarycreator=$($binarycreator.FullName)" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
 
-          Invoke-WebRequest -Uri $qtifwUrl -OutFile $qtifwInstaller
-          & $qtifwInstaller --script $qtifwScript --verbose
-          Remove-Item $qtifwInstaller
-
-          "$qtifwDir\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+      - name: Set up MSVC environment
+        # Without it Ninja picks the runner's MinGW gcc, which cannot use the
+        # MSVC build of Qt and lacks newer Windows SDK declarations (Mica).
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
 
       - name: Configure
-        run: cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$env:QT_ROOT_DIR"
+        run: cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl -DCMAKE_PREFIX_PATH="$env:QT_ROOT_DIR"
 
       - name: Build
-        run: cmake --build build --config Release
+        # -k 0: report every compile error in one run, not just the first.
+        run: cmake --build build --config Release -- -k 0
 
       - name: Test
         env:
@@ -59,13 +65,21 @@ jobs:
         run: |
           cd build
           ctest --output-on-failure
+          if ($LASTEXITCODE -ne 0) {
+            # ctest shows nothing from a QtTest binary that dies early on
+            # Windows; rerun the GUI suite with a results file to see why.
+            .\test_mainwindow.exe -o mainwindow-results.txt,txt -maxwarnings 0
+            Write-Host "test_mainwindow exit code: $LASTEXITCODE"
+            if (Test-Path mainwindow-results.txt) { Get-Content mainwindow-results.txt | Select-String -NotMatch '^(PASS|QDEBUG)' }
+            exit 1
+          }
 
       - name: Install to staging directory
         run: cmake --install build --prefix stage
 
       - name: Deploy Qt dependencies
         run: |
-          & "$env:QT_ROOT_DIR\bin\windeployqt.exe" --release --no-translations --no-openssl --no-angle --no-compiler-runtime --no-opengl-sw "stage\bin\Papiro.exe"
+          & "$env:QT_ROOT_DIR\bin\windeployqt.exe" --release --no-translations --no-compiler-runtime --no-opengl-sw "stage\bin\Papiro.exe"
 
       - name: Build Portable ZIP
         run: |
@@ -88,7 +102,7 @@ jobs:
           }
           (Get-Content $config -Raw) -replace '<Version>[^<]*</Version>', "<Version>$version</Version>" | Set-Content $config -NoNewline
 
-          & "C:\Qt\QtIFW-4.6\bin\binarycreator.exe" --offline-only -c $config -p $packages "dist\Papiro-$version-windows-x64.exe"
+          & "${{ steps.qtifw.outputs.binarycreator }}" --offline-only -c $config -p $packages "dist\Papiro-$version-windows-x64.exe"
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v4

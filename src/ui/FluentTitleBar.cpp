@@ -386,11 +386,15 @@ void FluentTitleBar::enableMicaBackdrop()
     conditionMask = VerSetConditionMask(conditionMask, VER_BUILDNUMBER, VER_GREATER_EQUAL);
 
     if (VerifyVersionInfoW(&osvi, VER_MAJORVERSION | VER_BUILDNUMBER, conditionMask)) {
-        // Enable Mica backdrop
-        DWM_SYSTEMBACKDROP_TYPE backdropType = DWMSBT_MICA;
+        // Enable Mica backdrop. DWMWA_SYSTEMBACKDROP_TYPE (38) and DWMSBT_MICA
+        // (2) are only declared when targeting Windows 11 (NTDDI_WIN10_NI);
+        // Qt builds for Windows 10, so use the documented values directly.
+        constexpr DWORD kDwmwaSystemBackdropType = 38;
+        constexpr int kDwmsbtMica = 2;
+        int backdropType = kDwmsbtMica;
         HRESULT hr = DwmSetWindowAttribute(
             hwnd,
-            DWMWA_SYSTEMBACKDROP_TYPE,
+            kDwmwaSystemBackdropType,
             &backdropType,
             sizeof(backdropType)
         );

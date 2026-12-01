@@ -447,8 +447,6 @@ void MainWindow::createActions()
              .arg(QCoreApplication::applicationVersion(), QString::fromLatin1(qVersion())));
     });
 
-    auto *aboutQtAction = makeAction(tr("About &Qt"));
-    connect(aboutQtAction, &QAction::triggered, qApp, &QApplication::aboutQt);
 
     // Keyboard Shortcuts
     m_keyboardShortcutsAction = makeAction(tr("&Keyboard Shortcuts..."), QKeySequence(Qt::CTRL | Qt::ALT | Qt::Key_K));
@@ -760,7 +758,6 @@ void MainWindow::createActions()
     helpMenu->addAction(m_keyboardShortcutsAction);
     helpMenu->addSeparator();
     helpMenu->addAction(aboutAction);
-    helpMenu->addAction(aboutQtAction);
 
     // Main toolbar
     auto *toolbar = addToolBar(tr("Main"));

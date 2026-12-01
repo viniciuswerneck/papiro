@@ -13,10 +13,12 @@
 #include <QApplication>
 #include <QCheckBox>
 #include <QComboBox>
+#include <QDialog>
 #include <QDir>
 #include <QDateTime>
 #include <QFile>
 #include <QFileInfo>
+#include <QFontMetrics>
 #include <QLabel>
 #include <QLineEdit>
 #include <QMenuBar>
@@ -75,6 +77,8 @@ private slots:
     void branchShownInRepo();
     void branchUnbornDetachedAndRefresh();
     void statusButtonsFitStatusBar();
+    void helpMenuHasOnlyAboutPapiro();
+    void keyboardShortcutsDialogOpens();
 #ifdef Q_OS_LINUX
     void linuxUsesCustomTitleBarByDefault();
     void systemTitleBarPreference();
@@ -988,6 +992,14 @@ void TestMainWindow::shortTabNameNotElided()
     QVERIFY(tabs);
     QTabBar *bar = tabs->tabBar();
     QCOMPARE(bar->elideMode(), Qt::ElideNone);
+    QFont tabFont = bar->font();
+    tabFont.setPixelSize(13);
+    const int shortWidth = QFontMetrics(tabFont).horizontalAdvance(shortName);
+    if (shortWidth > 190) {
+        // Headless platforms without real fonts (e.g. offscreen on a Windows
+        // CI runner) measure text with a much wider fallback font.
+        QSKIP(qPrintable(QStringLiteral("platform font measures \"%1\" at %2 px").arg(shortName).arg(shortWidth)));
+    }
     QCOMPARE(bar->tabText(0), shortName);
     const QString shortened = bar->tabText(1);
     QVERIFY(shortened.contains(QChar(0x2026)));
@@ -1262,6 +1274,44 @@ void TestMainWindow::titleBarMenusAreOpaque()
     }
 }
 #endif
+
+void TestMainWindow::helpMenuHasOnlyAboutPapiro()
+{
+    MainWindow window;
+    QMenu *help = nullptr;
+    for (QMenu *menu : window.findChildren<QMenu *>()) {
+        if (menu->title() == MainWindow::tr("&Help"))
+            help = menu;
+    }
+    QVERIFY(help);
+    bool aboutPapiro = false;
+    for (QAction *action : help->actions()) {
+        QVERIFY2(!action->text().contains(QStringLiteral("Qt")), qPrintable(action->text()));
+        aboutPapiro |= action->text() == MainWindow::tr("&About Papiro");
+    }
+    QVERIFY(aboutPapiro);
+}
+
+void TestMainWindow::keyboardShortcutsDialogOpens()
+{
+    for (Theme::Mode mode : {Theme::Mode::Light, Theme::Mode::Dark}) {
+        Theme::setMode(mode);
+        MainWindow window;
+        window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        bool shown = false;
+        QTimer::singleShot(0, &window, [&] {
+            for (QWidget *widget : QApplication::topLevelWidgets()) {
+                if (auto *dialog = qobject_cast<QDialog *>(widget); dialog && dialog->isVisible()) {
+                    shown = true;
+                    dialog->reject();
+                }
+            }
+        });
+        QVERIFY(QMetaObject::invokeMethod(&window, "showKeyboardShortcuts", Qt::DirectConnection));
+        QVERIFY(shown);
+    }
+}
 
 QTEST_MAIN(TestMainWindow)
 
