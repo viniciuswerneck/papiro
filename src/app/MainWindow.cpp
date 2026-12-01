@@ -41,6 +41,7 @@
 #include <QFile>
 #include <QFileDialog>
 #include <QFileInfo>
+#include <QToolButton>
 #include <QFontDatabase>
 #include <QFontDialog>
 #include <QHeaderView>
@@ -133,6 +134,7 @@ MainWindow::MainWindow(QWidget *parent)
         updateActions();
         updateDocumentMenuState();
         updateLSPStatus();
+        updateBranch();
     });
 
     applySettings();
@@ -791,28 +793,73 @@ void MainWindow::createActions()
 
 void MainWindow::createStatusBar()
 {
-    m_positionLabel = new QLabel(tr("Ln 1, Col 1"), this);
-    m_selectionLabel = new QLabel(this);
-    m_encodingLabel = new QLabel(this);
-    m_eolLabel = new QLabel(this);
-    m_syntaxLabel = new QLabel(this);
-    m_lspStatusLabel = new QLabel(this);
+    auto makeLabel = [this](const QString &name) {
+        auto *label = new QLabel(this);
+        label->setObjectName(name);
+        return label;
+    };
+    auto makeButton = [this](const QString &name, QMenu *menu) {
+        auto *button = new QToolButton(this);
+        button->setObjectName(name);
+        button->setAutoRaise(true);
+        button->setToolButtonStyle(Qt::ToolButtonTextOnly);
+        button->setPopupMode(QToolButton::InstantPopup);
+        button->setMenu(menu);
+        button->setFocusPolicy(Qt::NoFocus);
+        return button;
+    };
 
-    m_positionLabel->setMinimumWidth(110);
-    m_selectionLabel->setMinimumWidth(90);
-    m_encodingLabel->setMinimumWidth(90);
-    m_eolLabel->setMinimumWidth(50);
-    m_syntaxLabel->setMinimumWidth(90);
-    m_lspStatusLabel->setMinimumWidth(120);
+    m_branchIconLabel = makeLabel(QStringLiteral("statusBranchIcon"));
+    m_branchLabel = makeLabel(QStringLiteral("statusBranch"));
+    m_selectionLabel = makeLabel(QStringLiteral("statusSelection"));
+    m_positionLabel = makeLabel(QStringLiteral("statusPosition"));
+    m_positionLabel->setText(tr("Ln %1, Col %2").arg(1).arg(1));
+    m_encodingButton = makeButton(QStringLiteral("statusEncoding"), m_encodingMenu);
+    m_encodingButton->setToolTip(tr("Select Encoding"));
+    m_eolButton = makeButton(QStringLiteral("statusEol"), m_eolMenu);
+    m_eolButton->setToolTip(tr("Select Line Ending"));
+    m_syntaxLabel = makeLabel(QStringLiteral("statusSyntax"));
+    m_lspStatusLabel = makeLabel(QStringLiteral("statusLsp"));
 
-    statusBar()->addWidget(m_positionLabel);
-    statusBar()->addWidget(m_selectionLabel, 1);
+    statusBar()->addWidget(m_branchIconLabel);
+    statusBar()->addWidget(m_branchLabel);
+    statusBar()->addWidget(m_selectionLabel);
+    statusBar()->addPermanentWidget(m_positionLabel);
+    statusBar()->addPermanentWidget(m_encodingButton);
+    statusBar()->addPermanentWidget(m_eolButton);
     statusBar()->addPermanentWidget(m_syntaxLabel);
-    statusBar()->addPermanentWidget(m_eolLabel);
-    statusBar()->addPermanentWidget(m_encodingLabel);
     statusBar()->addPermanentWidget(m_lspStatusLabel);
 
+    m_branchIconLabel->hide();
+    m_branchLabel->hide();
+    m_selectionLabel->hide();
+    m_lspStatusLabel->hide();
+
+    refreshIcons();
     updateLSPStatus();
+}
+
+void MainWindow::updateBranch()
+{
+    if (!m_branchLabel)
+        return;
+    Document *document = currentDocument();
+    QString branch;
+    if (document && !document->filePath().isEmpty()) {
+        const QString directory = QFileInfo(document->filePath()).absolutePath();
+        auto cached = m_branchCache.constFind(directory);
+        if (cached != m_branchCache.constEnd()) {
+            branch = cached.value();
+        } else {
+            GitRepo repo(directory);
+            if (repo.isValid())
+                branch = repo.currentBranch().name;
+            m_branchCache.insert(directory, branch);
+        }
+    }
+    m_branchLabel->setText(branch);
+    m_branchLabel->setVisible(!branch.isEmpty());
+    m_branchIconLabel->setVisible(!branch.isEmpty());
 }
 
 // ---------------------------------------------------------------------------
@@ -883,6 +930,7 @@ Document *MainWindow::addDocument()
         if (document == currentDocument()) {
             updateWindowTitle();
             updateStatus();
+            updateBranch();
         }
     });
     connect(editor, &QPlainTextEdit::cursorPositionChanged, this, [this, document] {
@@ -1198,12 +1246,12 @@ void MainWindow::updateWindowTitle()
 void MainWindow::updateStatus()
 {
     Document *document = currentDocument();
+    m_positionLabel->setVisible(document != nullptr);
+    m_encodingButton->setVisible(document != nullptr);
+    m_eolButton->setVisible(document != nullptr);
+    m_syntaxLabel->setVisible(document != nullptr);
     if (!document) {
-        m_positionLabel->clear();
-        m_selectionLabel->clear();
-        m_encodingLabel->clear();
-        m_eolLabel->clear();
-        m_syntaxLabel->clear();
+        m_selectionLabel->hide();
         return;
     }
 
@@ -1212,9 +1260,10 @@ void MainWindow::updateStatus()
     const int selected = cursor.selectedText().size();
 
     m_positionLabel->setText(tr("Ln %1, Col %2").arg(editor->currentLine()).arg(editor->currentColumn()));
-    m_selectionLabel->setText(selected > 0 ? tr("Sel %1").arg(selected) : QString());
-    m_encodingLabel->setText(encodingName(document->encoding()));
-    m_eolLabel->setText(lineEndingName(document->lineEnding()));
+    m_selectionLabel->setText(selected > 0 ? tr("%n selected", "", selected) : QString());
+    m_selectionLabel->setVisible(selected > 0);
+    m_encodingButton->setText(encodingName(document->encoding()));
+    m_eolButton->setText(lineEndingName(document->lineEnding()));
 
     const QString fileName = document->filePath();
     const SyntaxDefinition *definition = fileName.isEmpty()
@@ -3452,6 +3501,9 @@ void MainWindow::refreshIcons()
                                            : Theme::icon(QStringLiteral("circle")));
     m_stopRecordMacroAction->setIcon(Theme::icon(QStringLiteral("square")));
     m_playMacroAction->setIcon(Theme::icon(QStringLiteral("play")));
+    if (m_branchIconLabel)
+        m_branchIconLabel->setPixmap(Theme::icon(QStringLiteral("git-branch"))
+                                         .pixmap(QSize(14, 14), devicePixelRatioF()));
 }
 
 void MainWindow::applyFluentStyle()
@@ -3543,6 +3595,7 @@ void MainWindow::updateLSPStatus()
     Document *document = currentDocument();
     if (!document) {
         m_lspStatusLabel->clear();
+        m_lspStatusLabel->hide();
         return;
     }
 
@@ -3550,6 +3603,7 @@ void MainWindow::updateLSPStatus()
     LSPClient *client = editor->lspClient();
     if (!client) {
         m_lspStatusLabel->clear();
+        m_lspStatusLabel->hide();
         return;
     }
 
@@ -3580,6 +3634,7 @@ void MainWindow::updateLSPStatus()
 
     m_lspStatusLabel->setText(text);
     m_lspStatusLabel->setStyleSheet(style);
+    m_lspStatusLabel->setVisible(!text.isEmpty());
 }
 
 void MainWindow::openLSPPreferences()

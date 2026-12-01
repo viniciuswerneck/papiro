@@ -17,7 +17,11 @@
 #include <QFileInfo>
 #include <QLabel>
 #include <QLineEdit>
+#include <QMenu>
+#include <QProcess>
 #include <QPushButton>
+#include <QStandardPaths>
+#include <QStatusBar>
 #include <QScopedPointer>
 #include <QSettings>
 #include <QTabBar>
@@ -59,6 +63,10 @@ private slots:
     void tabButtonShowsModified();
     void tabCloseButtonCloses();
     void longTabNamesElide();
+    void statusHidesEmptySegments();
+    void statusOrder();
+    void encodingButtonOpensMenu();
+    void branchShownInRepo();
 
 private:
     QTemporaryDir m_settingsDirectory;
@@ -793,6 +801,120 @@ void TestMainWindow::longTabNamesElide()
         ++checked;
     }
     QVERIFY(checked > 0);
+}
+
+void TestMainWindow::statusHidesEmptySegments()
+{
+    MainWindow window;
+    window.show();
+    window.newDocument();
+    auto *selection = window.findChild<QLabel *>(QStringLiteral("statusSelection"));
+    auto *branch = window.findChild<QLabel *>(QStringLiteral("statusBranch"));
+    auto *lsp = window.findChild<QLabel *>(QStringLiteral("statusLsp"));
+    QVERIFY(selection);
+    QVERIFY(branch);
+    QVERIFY(lsp);
+    QVERIFY(!selection->isVisible());
+    QVERIFY(!branch->isVisible());
+    QVERIFY(!lsp->isVisible());
+
+    auto *tabs = window.findChild<QTabWidget *>();
+    auto *document = qobject_cast<Document *>(tabs->currentWidget());
+    QVERIFY(document);
+    Editor *editor = document->editor();
+    editor->setPlainText(QStringLiteral("hello world"));
+    QTextCursor cursor = editor->textCursor();
+    cursor.setPosition(0);
+    cursor.setPosition(5, QTextCursor::KeepAnchor);
+    editor->setTextCursor(cursor);
+    QVERIFY(selection->isVisible());
+    QCOMPARE(selection->text(), MainWindow::tr("%n selected", "", 5));
+}
+
+void TestMainWindow::statusOrder()
+{
+    MainWindow window;
+    window.show();
+    window.newDocument();
+    const QStringList names = {QStringLiteral("statusPosition"), QStringLiteral("statusEncoding"),
+                               QStringLiteral("statusEol"), QStringLiteral("statusSyntax"),
+                               QStringLiteral("statusLsp")};
+    int previousX = -1;
+    QStatusBar *bar = window.statusBar();
+    for (const QString &name : names) {
+        auto *widget = bar->findChild<QWidget *>(name);
+        QVERIFY2(widget, qPrintable(name));
+        if (!widget->isVisible())
+            continue;
+        const int x = widget->mapTo(bar, QPoint(0, 0)).x();
+        QVERIFY2(x > previousX, qPrintable(name));
+        previousX = x;
+    }
+    auto *position = bar->findChild<QWidget *>(QStringLiteral("statusPosition"));
+    auto *branch = bar->findChild<QWidget *>(QStringLiteral("statusBranch"));
+    QVERIFY(position->mapTo(bar, QPoint(0, 0)).x() > bar->width() / 2);
+    QVERIFY(branch);
+}
+
+void TestMainWindow::encodingButtonOpensMenu()
+{
+    MainWindow window;
+    window.show();
+    window.newDocument();
+    auto *encoding = window.findChild<QToolButton *>(QStringLiteral("statusEncoding"));
+    auto *eol = window.findChild<QToolButton *>(QStringLiteral("statusEol"));
+    QVERIFY(encoding);
+    QVERIFY(eol);
+    QVERIFY(encoding->menu());
+    QVERIFY(eol->menu());
+    QCOMPARE(encoding->popupMode(), QToolButton::InstantPopup);
+    QCOMPARE(eol->popupMode(), QToolButton::InstantPopup);
+    QVERIFY(!encoding->text().isEmpty());
+    QVERIFY(!eol->text().isEmpty());
+    // Same menus as Document > Encoding / Line Endings.
+    bool foundEncoding = false;
+    bool foundEol = false;
+    for (QMenu *menu : window.findChildren<QMenu *>()) {
+        foundEncoding |= menu == encoding->menu() && menu->title() == MainWindow::tr("&Encoding");
+        foundEol |= menu == eol->menu() && menu->title() == MainWindow::tr("Line &Endings");
+    }
+    QVERIFY(foundEncoding);
+    QVERIFY(foundEol);
+}
+
+void TestMainWindow::branchShownInRepo()
+{
+    const QString git = QStandardPaths::findExecutable(QStringLiteral("git"));
+    if (git.isEmpty())
+        QSKIP("git not available");
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    auto run = [&](const QStringList &args) {
+        QProcess process;
+        process.setWorkingDirectory(directory.path());
+        process.start(git, args);
+        return process.waitForFinished(10000) && process.exitCode() == 0;
+    };
+    QVERIFY(run({QStringLiteral("init"), QStringLiteral("-q"), QStringLiteral("-b"), QStringLiteral("testbranch")}));
+    QVERIFY(run({QStringLiteral("-c"), QStringLiteral("user.name=t"), QStringLiteral("-c"),
+                 QStringLiteral("user.email=t@t"), QStringLiteral("commit"), QStringLiteral("-q"),
+                 QStringLiteral("--allow-empty"), QStringLiteral("-m"), QStringLiteral("init")}));
+    const QString path = directory.filePath(QStringLiteral("a.txt"));
+    QFile file(path);
+    QVERIFY(file.open(QIODevice::WriteOnly));
+    file.write("x\n");
+    file.close();
+
+    MainWindow window;
+    window.show();
+    window.openFile(path);
+    auto *branch = window.findChild<QLabel *>(QStringLiteral("statusBranch"));
+    QVERIFY(branch);
+    QTRY_VERIFY(branch->isVisible());
+    QCOMPARE(branch->text(), QStringLiteral("testbranch"));
+
+    window.newDocument();
+    QVERIFY(!branch->isVisible());
 }
 
 QTEST_MAIN(TestMainWindow)

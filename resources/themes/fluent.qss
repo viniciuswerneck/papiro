@@ -219,17 +219,64 @@ QToolBar::separator {
    STATUS BAR
    ------------------------------------------------------------------------ */
 QStatusBar {
-    height: 28px;
-    padding: 0 12px;
-    background-color: @raised;
-    border-top: 1px solid @border;
+    min-height: 24px;
+    max-height: 24px;
+    padding: 0 4px;
+    background-color: @chrome;
+    border-top: 1px solid @divider;
     color: @textSecondary;
-    font-size: 13px;
+    font-size: 12px;
 }
 
 QStatusBar::item {
     border: none;
-    padding: 0 4px;
+}
+
+QStatusBar QLabel {
+    background: transparent;
+    color: @textSecondary;
+    padding: 0 8px;
+}
+
+QStatusBar QLabel#statusBranchIcon {
+    padding: 0 0 0 8px;
+}
+
+QStatusBar QLabel#statusBranch {
+    padding: 0 8px 0 4px;
+}
+
+QStatusBar QLabel#statusSyntax {
+    color: @accent;
+}
+
+QToolButton#statusEncoding,
+QToolButton#statusEol {
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    color: @textSecondary;
+    padding: 0 8px;
+    min-height: 22px;
+    max-height: 22px;
+    font-size: 12px;
+}
+
+QToolButton#statusEncoding:hover,
+QToolButton#statusEol:hover {
+    background-color: @hover;
+    color: @textPrimary;
+}
+
+QToolButton#statusEncoding:pressed,
+QToolButton#statusEol:pressed {
+    background-color: @pressed;
+}
+
+QToolButton#statusEncoding::menu-indicator,
+QToolButton#statusEol::menu-indicator {
+    image: none;
+    width: 0;
 }
 
 /* ------------------------------------------------------------------------
@@ -950,7 +997,6 @@ QTableView:focus {
 }
 
 [theme="dark"] QDockWidget,
-[theme="dark"] QStatusBar,
 [theme="dark"] QTreeView,
 [theme="dark"] QListView,
 [theme="dark"] QLineEdit,
@@ -991,11 +1037,6 @@ QTableView:focus {
 
 [theme="dark"] QToolButton:pressed {
     background-color: @hover;
-}
-
-[theme="dark"] QStatusBar {
-    background-color: @chrome;
-    color: @textSecondary;
 }
 
 [theme="dark"] QDockWidget::title {

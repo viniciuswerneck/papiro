@@ -11,6 +11,7 @@
 #include "ui/FluentTitleBar.h"
 
 #include <QFont>
+#include <QHash>
 #include <QMainWindow>
 #include <QMap>
 #include <QRegularExpression>
@@ -24,6 +25,7 @@ class QLabel;
 class QMenu;
 class QPlainTextEdit;
 class QTextBrowser;
+class QToolButton;
 class QTreeWidget;
 class QTreeWidgetItem;
 
@@ -151,6 +153,7 @@ private:
     void applySettings();
     void applyFluentStyle();
     void refreshIcons();
+    void updateBranch();
     void setupFluentTitleBar();
     void saveSettings();
     void restoreSession();
@@ -190,9 +193,12 @@ private:
 
     QLabel *m_positionLabel = nullptr;
     QLabel *m_selectionLabel = nullptr;
-    QLabel *m_encodingLabel = nullptr;
-    QLabel *m_eolLabel = nullptr;
+    QToolButton *m_encodingButton = nullptr;
+    QToolButton *m_eolButton = nullptr;
     QLabel *m_syntaxLabel = nullptr;
+    QLabel *m_branchIconLabel = nullptr;
+    QLabel *m_branchLabel = nullptr;
+    QHash<QString, QString> m_branchCache;
 
     QMenu *m_recentMenu = nullptr;
     QMenu *m_encodingMenu = nullptr;
