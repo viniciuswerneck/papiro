@@ -18,6 +18,7 @@
 #include <QDateTime>
 #include <QFile>
 #include <QFileInfo>
+#include <QFontMetrics>
 #include <QLabel>
 #include <QLineEdit>
 #include <QMenuBar>
@@ -991,6 +992,14 @@ void TestMainWindow::shortTabNameNotElided()
     QVERIFY(tabs);
     QTabBar *bar = tabs->tabBar();
     QCOMPARE(bar->elideMode(), Qt::ElideNone);
+    QFont tabFont = bar->font();
+    tabFont.setPixelSize(13);
+    const int shortWidth = QFontMetrics(tabFont).horizontalAdvance(shortName);
+    if (shortWidth > 190) {
+        // Headless platforms without real fonts (e.g. offscreen on a Windows
+        // CI runner) measure text with a much wider fallback font.
+        QSKIP(qPrintable(QStringLiteral("platform font measures \"%1\" at %2 px").arg(shortName).arg(shortWidth)));
+    }
     QCOMPARE(bar->tabText(0), shortName);
     const QString shortened = bar->tabText(1);
     QVERIFY(shortened.contains(QChar(0x2026)));
