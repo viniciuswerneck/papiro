@@ -22,6 +22,7 @@
 #include <QMenuBar>
 #include <QMenu>
 #include <QProcess>
+#include <QPainter>
 #include <QPushButton>
 #include <QStandardPaths>
 #include <QStatusBar>
@@ -81,6 +82,7 @@ private slots:
     void resizerInactiveWhenMaximized();
     void titleBarFollowsWindowTitle();
     void titleBarMovesOnlyAfterDrag();
+    void titleBarMenusAreOpaque();
 #endif
 
 private:
@@ -1220,6 +1222,44 @@ void TestMainWindow::titleBarMovesOnlyAfterDrag()
     QCOMPARE(titleBar->moves, 1);
     QApplication::sendEvent(titleBar, &move);
     QCOMPARE(titleBar->moves, 1);
+}
+#endif
+
+#ifdef Q_OS_LINUX
+void TestMainWindow::titleBarMenusAreOpaque()
+{
+    // Menus are children of the menu bar, which lives inside the title bar;
+    // title-bar styling must not make their popups transparent.
+    for (Theme::Mode mode : {Theme::Mode::Light, Theme::Mode::Dark}) {
+        Theme::setMode(mode);
+        MainWindow window;
+        QCOMPARE(Theme::mode(), mode);
+        window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        FluentTitleBar *titleBar = titleBarOf(window);
+        QVERIFY(titleBar);
+        auto *menuBar = titleBar->findChild<QMenuBar *>();
+        QVERIFY(menuBar);
+        QMenu *menu = menuBar->actions().first()->menu();
+        QVERIFY(menu);
+        const QColor expected = Theme::tokenColor(mode, mode == Theme::Mode::Dark ? QStringLiteral("chrome")
+                                                                                   : QStringLiteral("editor"));
+        // Ask the style what it paints: grab the popup onto a magenta canvas.
+        menu->popup(window.mapToGlobal(QPoint(10, 40)));
+        QVERIFY(QTest::qWaitForWindowExposed(menu));
+        QImage canvas(menu->size(), QImage::Format_ARGB32);
+        canvas.fill(Qt::magenta);
+        {
+            QPainter painter(&canvas);
+            menu->render(&painter, QPoint(), QRegion(), QWidget::DrawChildren | QWidget::DrawWindowBackground);
+        }
+        const QColor pixel = canvas.pixelColor(menu->width() / 2, menu->height() - 12);
+        menu->hide();
+        QVERIFY2(qAbs(pixel.red() - expected.red()) <= 2 && qAbs(pixel.green() - expected.green()) <= 2
+                     && qAbs(pixel.blue() - expected.blue()) <= 2,
+                 qPrintable(QStringLiteral("%1 menu background %2, expected %3")
+                                .arg(Theme::key(mode), pixel.name(), expected.name())));
+    }
 }
 #endif
 

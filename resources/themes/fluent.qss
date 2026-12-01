@@ -82,9 +82,12 @@ papiro--FluentTitleBar[oneRow="true"] {
     border-bottom: 1px solid @divider;
 }
 
-/* Children (menu container, icon, menu bar) show the bar's own background;
-   the base QWidget rule would otherwise paint them with @editor. */
-papiro--FluentTitleBar[oneRow="true"] QWidget {
+/* The menu container and icon show the bar's own background; the base
+   QWidget rule would otherwise paint them with @editor. Name them explicitly:
+   a descendant `QWidget` selector would also match the menu popups (children
+   of the menu bar) and make them transparent. */
+papiro--FluentTitleBar[oneRow="true"] QWidget#TitleBarMenuContainer,
+papiro--FluentTitleBar[oneRow="true"] QLabel#TitleBarIcon {
     background: transparent;
 }
 

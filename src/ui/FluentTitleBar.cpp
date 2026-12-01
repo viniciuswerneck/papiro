@@ -65,6 +65,7 @@ void FluentTitleBar::setupUI()
 
     // Window icon
     m_iconLabel = new QLabel(this);
+    m_iconLabel->setObjectName(QStringLiteral("TitleBarIcon"));
     m_iconLabel->setFixedSize(16, 16);
     m_iconLabel->setScaledContents(true);
 
@@ -83,6 +84,7 @@ void FluentTitleBar::setupUI()
 
     // Menu bar container
     m_menuBarContainer = new QWidget(this);
+    m_menuBarContainer->setObjectName(QStringLiteral("TitleBarMenuContainer"));
 #ifdef Q_OS_WIN
     m_menuBarContainer->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
     layout->addWidget(m_iconLabel);
