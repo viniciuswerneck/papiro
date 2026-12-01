@@ -185,7 +185,7 @@ QToolBar {
     border-bottom: 1px solid @divider;
 }
 
-QToolBar QToolButton {
+QToolBar#MainToolbar QToolButton {
     min-width: 28px;
     min-height: 28px;
     max-height: 28px;
