@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.5.1] - 2026-12-01
+### Fixed
+- Help → Keyboard Shortcuts crashed the application
+- Windows release build: the Qt Installer Framework step never ran, so no Windows installer or portable ZIP was published since 0.4.2
+
+### Removed
+- "About Qt" from the Help menu (About Papiro still shows the Qt version)
+
 ## [0.5.0] - 2026-12-01
 ### Changed
 - New compact "modern TextPad" look in both themes, with all layer colors driven by the `fluent.json` tokens

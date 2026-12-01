@@ -21,6 +21,9 @@
   <url type="homepage">https://github.com/viniciuswerneck/papiro</url>
   <url type="bugtracker">https://github.com/viniciuswerneck/papiro/issues</url>
   <releases>
+    <release version="0.5.1" date="2026-12-01">
+      <description><p>Fixes a crash when opening the keyboard shortcuts list and removes the About Qt menu entry.</p></description>
+    </release>
     <release version="0.5.0" date="2026-12-01">
       <description><p>New compact "modern TextPad" look: icon-only toolbar, VS Code-style tabs with an unsaved-changes dot, borderless editor, status bar with Git branch and clickable encoding and line endings, restyled side panels, and a one-row title bar on Linux (the system title bar is still available in Preferences).</p></description>
     </release>
