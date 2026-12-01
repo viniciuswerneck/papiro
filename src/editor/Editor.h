@@ -14,7 +14,7 @@
 
 namespace papiro {
 
-class SyntaxDefinition;
+struct SyntaxDefinition;
 class SyntaxHighlighter;
 class MacroManager;
 class SpellChecker;
