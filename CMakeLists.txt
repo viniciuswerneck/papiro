@@ -267,6 +267,12 @@ install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/packaging/linux/copyright
     RENAME copyright
 )
 
+# Third-party license for the embedded Lucide UI icons (ISC)
+install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/resources/icons/ui/LICENSE
+    DESTINATION share/doc/papiro
+    RENAME LICENSE.lucide
+)
+
 # Install changelog (for DEB) - proper Debian format, compressed
 # Compress changelog with gzip (lintian requirement)
 execute_process(

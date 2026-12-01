@@ -139,6 +139,9 @@ cmake --build build --config Release -j$(nproc)
 - **Fluent Design** styling driven by design tokens (`resources/themes/fluent.json`) and a stylesheet (`fluent.qss`)
 - **Light / Dark** themes with instant switching (View → Theme)
 - **Custom Fluent title bar** with Mica on Windows
+- **Compact "modern TextPad" layout**: icon-only toolbar, VS Code-style tabs (● marks unsaved changes), borderless editor, slim status bar with Git branch and clickable encoding / line ending
+- **One-row title bar on Linux**: icon, menu, title and window buttons in a single row (frameless window, resizable from any edge). Prefer your desktop's own title bar? Preferences → Appearance → *Use the system title bar* (applies after restarting)
+- **Icons** from [Lucide](https://lucide.dev) (ISC license), tinted by the current theme
 - **Syntax colors** adapt per theme (keyword, comment, string, number, etc.)
 - **No flash** — palette applied before window shows
 - **Persisted** in QSettings
