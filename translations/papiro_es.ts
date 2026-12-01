@@ -2356,6 +2356,11 @@ Do you want to save them?</source>
     </message>
     <message>
         <location filename="../src/app/MainWindow.cpp" line="0" />
+        <source>(detached %1)</source>
+        <translation>(desacoplado %1)</translation>
+    </message>
+    <message>
+        <location filename="../src/app/MainWindow.cpp" line="0" />
         <source>Select Encoding</source>
         <translation>Seleccionar codificación</translation>
     </message>

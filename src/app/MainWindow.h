@@ -46,6 +46,7 @@ class MainWindow : public QMainWindow {
 
 public:
     explicit MainWindow(QWidget *parent = nullptr);
+    ~MainWindow() override;
 
     void newDocument();
     void openFile(const QString &path);
@@ -201,6 +202,7 @@ private:
     QLabel *m_branchIconLabel = nullptr;
     QLabel *m_branchLabel = nullptr;
     QHash<QString, QString> m_branchCache;
+    int m_branchRequest = 0;
 
     QMenu *m_recentMenu = nullptr;
     QMenu *m_encodingMenu = nullptr;

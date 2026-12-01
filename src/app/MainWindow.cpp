@@ -843,27 +843,82 @@ void MainWindow::createStatusBar()
     updateLSPStatus();
 }
 
+MainWindow::~MainWindow()
+{
+    // Pending branch lookups report into members that are about to be
+    // destroyed; detach them before QObject deletes (and kills) the processes.
+    for (QProcess *process : findChildren<QProcess *>(QStringLiteral("branchLookup"), Qt::FindDirectChildrenOnly)) {
+        process->disconnect(this);
+        process->kill();
+        process->waitForFinished(1000);
+    }
+}
+
 void MainWindow::updateBranch()
 {
     if (!m_branchLabel)
         return;
+    const int request = ++m_branchRequest;
     Document *document = currentDocument();
-    QString branch;
-    if (document && !document->filePath().isEmpty()) {
-        const QString directory = QFileInfo(document->filePath()).absolutePath();
-        auto cached = m_branchCache.constFind(directory);
-        if (cached != m_branchCache.constEnd()) {
-            branch = cached.value();
-        } else {
-            GitRepo repo(directory);
-            if (repo.isValid())
-                branch = repo.currentBranch().name;
-            m_branchCache.insert(directory, branch);
-        }
+    const QString directory = document && !document->filePath().isEmpty()
+        ? QFileInfo(document->filePath()).absolutePath()
+        : QString();
+
+    auto show = [this](const QString &branch) {
+        m_branchLabel->setText(branch);
+        m_branchLabel->setVisible(!branch.isEmpty());
+        m_branchIconLabel->setVisible(!branch.isEmpty());
+    };
+    if (directory.isEmpty()) {
+        show(QString());
+        return;
     }
-    m_branchLabel->setText(branch);
-    m_branchLabel->setVisible(!branch.isEmpty());
-    m_branchIconLabel->setVisible(!branch.isEmpty());
+    auto cached = m_branchCache.constFind(directory);
+    if (cached != m_branchCache.constEnd()) {
+        show(cached.value());
+        return;
+    }
+
+    // Asked asynchronously so slow repositories or network file systems never
+    // block the UI. `symbolic-ref` also names unborn branches; a detached HEAD
+    // falls back to the short commit.
+    auto finish = [this, request, directory, show](const QString &branch) {
+        m_branchCache.insert(directory, branch);
+        if (request == m_branchRequest)
+            show(branch);
+    };
+    auto runGit = [this, directory](const QStringList &args, auto onDone) {
+        auto *process = new QProcess(this);
+        process->setObjectName(QStringLiteral("branchLookup"));
+        process->setWorkingDirectory(directory);
+        QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
+        env.insert(QStringLiteral("LC_ALL"), QStringLiteral("C"));
+        env.insert(QStringLiteral("GIT_TERMINAL_PROMPT"), QStringLiteral("0"));
+        process->setProcessEnvironment(env);
+        connect(process, &QProcess::finished, this, [process, onDone](int code, QProcess::ExitStatus status) {
+            const QString out = QString::fromUtf8(process->readAllStandardOutput()).trimmed();
+            process->deleteLater();
+            onDone(status == QProcess::NormalExit && code == 0 ? out : QString());
+        });
+        connect(process, &QProcess::errorOccurred, this, [process, onDone](QProcess::ProcessError error) {
+            if (error != QProcess::FailedToStart)
+                return;
+            process->deleteLater();
+            onDone(QString());
+        });
+        process->start(QStringLiteral("git"), args);
+    };
+    runGit({QStringLiteral("symbolic-ref"), QStringLiteral("--short"), QStringLiteral("-q"), QStringLiteral("HEAD")},
+           [this, runGit, finish](const QString &branch) {
+               if (!branch.isEmpty()) {
+                   finish(branch);
+                   return;
+               }
+               runGit({QStringLiteral("rev-parse"), QStringLiteral("--short"), QStringLiteral("HEAD")},
+                      [this, finish](const QString &commit) {
+                          finish(commit.isEmpty() ? QString() : tr("(detached %1)").arg(commit));
+                      });
+           });
 }
 
 // ---------------------------------------------------------------------------
@@ -1255,6 +1310,10 @@ void MainWindow::updateWindowTitle()
 
 void MainWindow::updateTitleBarText()
 {
+#ifdef Q_OS_WIN
+    // The Windows (Mica) title bar keeps its startup behavior.
+    return;
+#endif
     if (!m_fluentTitleBar)
         return;
     QString title = windowTitle();
@@ -3623,6 +3682,12 @@ void MainWindow::setupFluentTitleBar()
 void MainWindow::changeEvent(QEvent *event)
 {
     QMainWindow::changeEvent(event);
+    if (event->type() == QEvent::ActivationChange) {
+        // The branch may have changed outside Papiro (e.g. `git checkout` in a
+        // terminal) while the window was in the background.
+        m_branchCache.clear();
+        updateBranch();
+    }
     if (event->type() == QEvent::WindowStateChange && m_fluentTitleBar)
         m_fluentTitleBar->updateMaximizeButton();
 }

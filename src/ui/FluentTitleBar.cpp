@@ -33,6 +33,11 @@ FluentTitleBar::FluentTitleBar(QWidget *parent)
     setFixedHeight(32);
 #endif
     setAttribute(Qt::WA_StyledBackground, true);
+#ifndef Q_OS_WIN
+    // fluent.qss styles the one-row title bar through this property, so the
+    // Windows (Mica) title bar keeps its own look.
+    setProperty("oneRow", true);
+#endif
 
     setupUI();
     setupWindowControls();
@@ -210,7 +215,7 @@ void FluentTitleBar::changeEvent(QEvent *event)
 {
     QWidget::changeEvent(event);
 #ifndef Q_OS_WIN
-    if (event->type() == QEvent::ActivationChange) {
+    if (event->type() == QEvent::ActivationChange && m_titleLabel) {
         // Dim the title while the window is in the background (QSS uses the
         // "active" property).
         m_titleLabel->setProperty("active", isActiveWindow());
@@ -218,6 +223,12 @@ void FluentTitleBar::changeEvent(QEvent *event)
         m_titleLabel->style()->polish(m_titleLabel);
     }
 #endif
+}
+
+bool FluentTitleBar::startWindowMove()
+{
+    QWindow *handle = window()->windowHandle();
+    return handle && handle->startSystemMove();
 }
 
 bool FluentTitleBar::isDragArea(const QPoint &pos) const
@@ -490,31 +501,40 @@ void FluentTitleBar::mouseDoubleClickEvent(QMouseEvent *event)
 #else
 void FluentTitleBar::mousePressEvent(QMouseEvent *event)
 {
-    // The compositor moves the window (works on Wayland, where clients cannot
-    // position themselves, and keeps snapping/edge tiling).
-    if (event->button() == Qt::LeftButton && isDragArea(event->position().toPoint())) {
-        if (QWindow *handle = window()->windowHandle()) {
-            if (handle->startSystemMove()) {
-                event->accept();
-                return;
-            }
-        }
+    // Only remember the press: the move starts once the pointer actually
+    // drags (as GTK does). Starting the compositor move on every press would
+    // swallow the second click of a double-click.
+    m_pressOnDragArea = event->button() == Qt::LeftButton && isDragArea(event->position().toPoint());
+    m_pressPos = event->position().toPoint();
+    if (m_pressOnDragArea) {
+        event->accept();
+        return;
     }
     QWidget::mousePressEvent(event);
 }
 
 void FluentTitleBar::mouseMoveEvent(QMouseEvent *event)
 {
+    if (m_pressOnDragArea && (event->buttons() & Qt::LeftButton)
+        && (event->position().toPoint() - m_pressPos).manhattanLength() >= QApplication::startDragDistance()) {
+        m_pressOnDragArea = false;
+        startWindowMove();
+        event->accept();
+        return;
+    }
     QWidget::mouseMoveEvent(event);
 }
 
 void FluentTitleBar::mouseReleaseEvent(QMouseEvent *event)
 {
+    if (event->button() == Qt::LeftButton)
+        m_pressOnDragArea = false;
     QWidget::mouseReleaseEvent(event);
 }
 
 void FluentTitleBar::mouseDoubleClickEvent(QMouseEvent *event)
 {
+    m_pressOnDragArea = false;
     if (event->button() == Qt::LeftButton && isDragArea(event->position().toPoint())) {
         emit maximizeRequested();
         event->accept();

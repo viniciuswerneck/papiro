@@ -27,6 +27,7 @@
 #include <QStatusBar>
 #include <QScopedPointer>
 #include <QSettings>
+#include <QSignalSpy>
 #include <QTabBar>
 #include <QTabWidget>
 #include <QToolBar>
@@ -71,12 +72,15 @@ private slots:
     void statusOrder();
     void encodingButtonOpensMenu();
     void branchShownInRepo();
+    void branchUnbornDetachedAndRefresh();
+    void statusButtonsFitStatusBar();
 #ifdef Q_OS_LINUX
     void linuxUsesCustomTitleBarByDefault();
     void systemTitleBarPreference();
     void menuItemIsNotDragArea();
     void resizerInactiveWhenMaximized();
     void titleBarFollowsWindowTitle();
+    void titleBarMovesOnlyAfterDrag();
 #endif
 
 private:
@@ -1099,6 +1103,123 @@ void TestMainWindow::titleBarFollowsWindowTitle()
     QVERIFY(!title->toolTip().contains(QStringLiteral("[*]")));
     document->editor()->insertPlainText(QStringLiteral("x"));
     QVERIFY(title->toolTip().contains(QLatin1Char('*')));
+}
+#endif
+
+void TestMainWindow::branchUnbornDetachedAndRefresh()
+{
+    const QString git = QStandardPaths::findExecutable(QStringLiteral("git"));
+    if (git.isEmpty())
+        QSKIP("git not available");
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    auto run = [&](const QStringList &args) {
+        QProcess process;
+        process.setWorkingDirectory(directory.path());
+        process.start(git, QStringList{QStringLiteral("-c"), QStringLiteral("user.name=t"),
+                                       QStringLiteral("-c"), QStringLiteral("user.email=t@t")} + args);
+        return process.waitForFinished(10000) && process.exitCode() == 0;
+    };
+    // Unborn branch: no commits yet.
+    QVERIFY(run({QStringLiteral("init"), QStringLiteral("-q"), QStringLiteral("-b"), QStringLiteral("fresh")}));
+    const QString path = directory.filePath(QStringLiteral("a.txt"));
+    QFile file(path);
+    QVERIFY(file.open(QIODevice::WriteOnly));
+    file.write("x\n");
+    file.close();
+
+    MainWindow window;
+    window.show();
+    window.openFile(path);
+    auto *branch = window.findChild<QLabel *>(QStringLiteral("statusBranch"));
+    QVERIFY(branch);
+    QTRY_COMPARE(branch->text(), QStringLiteral("fresh"));
+    QVERIFY(branch->isVisible());
+
+    // Branch switched outside Papiro: picked up when the window is activated again.
+    QVERIFY(run({QStringLiteral("commit"), QStringLiteral("-q"), QStringLiteral("--allow-empty"),
+                 QStringLiteral("-m"), QStringLiteral("one")}));
+    QVERIFY(run({QStringLiteral("checkout"), QStringLiteral("-q"), QStringLiteral("-b"), QStringLiteral("other")}));
+    QEvent activation(QEvent::ActivationChange);
+    QApplication::sendEvent(&window, &activation);
+    QTRY_COMPARE(branch->text(), QStringLiteral("other"));
+
+    // Detached HEAD shows the short commit, never a parse fragment like "(HEAD".
+    QVERIFY(run({QStringLiteral("checkout"), QStringLiteral("-q"), QStringLiteral("--detach")}));
+    QProcess revParse;
+    revParse.setWorkingDirectory(directory.path());
+    revParse.start(git, {QStringLiteral("rev-parse"), QStringLiteral("--short"), QStringLiteral("HEAD")});
+    QVERIFY(revParse.waitForFinished(10000));
+    const QString shortHash = QString::fromUtf8(revParse.readAllStandardOutput()).trimmed();
+    QApplication::sendEvent(&window, &activation);
+    QTRY_VERIFY(branch->text().contains(shortHash));
+    QVERIFY(!branch->text().contains(QStringLiteral("(HEAD")));
+}
+
+void TestMainWindow::statusButtonsFitStatusBar()
+{
+    MainWindow window;
+    window.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&window));
+    window.newDocument();
+    QStatusBar *bar = window.statusBar();
+    auto *position = bar->findChild<QWidget *>(QStringLiteral("statusPosition"));
+    QVERIFY(position);
+    for (const QString &name : {QStringLiteral("statusEncoding"), QStringLiteral("statusEol")}) {
+        auto *button = bar->findChild<QToolButton *>(name);
+        QVERIFY(button);
+        const QRect inBar(button->mapTo(bar, QPoint(0, 0)), button->size());
+        QVERIFY2(inBar.top() >= 0 && inBar.bottom() < bar->height(),
+                 qPrintable(QStringLiteral("%1 %2..%3 in %4").arg(name).arg(inBar.top()).arg(inBar.bottom()).arg(bar->height())));
+        // Text baselines line up with the position label.
+        const int buttonCenter = inBar.center().y();
+        const int labelCenter = position->mapTo(bar, position->rect().center()).y();
+        QVERIFY2(qAbs(buttonCenter - labelCenter) <= 1,
+                 qPrintable(QStringLiteral("%1 center %2 vs %3").arg(name).arg(buttonCenter).arg(labelCenter)));
+    }
+}
+
+#ifdef Q_OS_LINUX
+namespace {
+class MoveCountingTitleBar : public FluentTitleBar {
+public:
+    using FluentTitleBar::FluentTitleBar;
+    int moves = 0;
+protected:
+    bool startWindowMove() override { ++moves; return true; }
+};
+} // namespace
+
+void TestMainWindow::titleBarMovesOnlyAfterDrag()
+{
+    QWidget window;
+    window.resize(600, 200);
+    auto *titleBar = new MoveCountingTitleBar(&window);
+    titleBar->setGeometry(0, 0, 600, 32);
+    window.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&window));
+    const QPoint start(300, 16);
+    QVERIFY(titleBar->isDragArea(start));
+
+    // A click (or the presses of a double-click) must not hand the pointer to
+    // the compositor, or the double-click never arrives.
+    QTest::mousePress(titleBar, Qt::LeftButton, {}, start);
+    QCOMPARE(titleBar->moves, 0);
+    QTest::mouseRelease(titleBar, Qt::LeftButton, {}, start);
+    QSignalSpy maximize(titleBar, &FluentTitleBar::maximizeRequested);
+    QTest::mouseDClick(titleBar, Qt::LeftButton, {}, start);
+    QCOMPARE(maximize.count(), 1);
+    QCOMPARE(titleBar->moves, 0);
+
+    // Dragging past the start distance starts the system move once.
+    QTest::mousePress(titleBar, Qt::LeftButton, {}, start);
+    QMouseEvent move(QEvent::MouseMove, QPointF(start + QPoint(QApplication::startDragDistance() + 2, 0)),
+                     titleBar->mapToGlobal(QPointF(start + QPoint(QApplication::startDragDistance() + 2, 0))),
+                     Qt::NoButton, Qt::LeftButton, Qt::NoModifier);
+    QApplication::sendEvent(titleBar, &move);
+    QCOMPARE(titleBar->moves, 1);
+    QApplication::sendEvent(titleBar, &move);
+    QCOMPARE(titleBar->moves, 1);
 }
 #endif
 

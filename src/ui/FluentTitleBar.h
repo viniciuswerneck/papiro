@@ -45,6 +45,9 @@ protected:
     void resizeEvent(QResizeEvent *event) override;
     void changeEvent(QEvent *event) override;
 
+    /*! Hands the window move to the compositor; virtual so tests can observe it. */
+    virtual bool startWindowMove();
+
 public slots:
     void updateMaximizeButton();
     void hideWindowControls();
@@ -64,6 +67,9 @@ private:
 
     QMenuBar *m_menuBar = nullptr;
     QString m_fullTitle;
+
+    QPoint m_pressPos;
+    bool m_pressOnDragArea = false;
 
     QPoint m_dragStartPos;
     bool m_isDragging = false;
