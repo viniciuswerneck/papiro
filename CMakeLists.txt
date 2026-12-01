@@ -10,7 +10,7 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-find_package(Qt6 6.5 REQUIRED COMPONENTS Core Widgets PrintSupport LinguistTools)
+find_package(Qt6 6.5 REQUIRED COMPONENTS Core Widgets PrintSupport Svg LinguistTools)
 qt_standard_project_setup()
 
 # ---------------------------------------------------------------------------
@@ -85,7 +85,7 @@ qt_add_executable(Papiro WIN32 MACOSX_BUNDLE
     src/main.cpp
     ${PAPIRO_APP_SOURCES}
 )
-target_link_libraries(Papiro PRIVATE papiro_core Qt6::Widgets Qt6::PrintSupport)
+target_link_libraries(Papiro PRIVATE papiro_core Qt6::Widgets Qt6::PrintSupport Qt6::Svg)
 target_compile_definitions(Papiro PRIVATE PAPIRO_VERSION="${PROJECT_VERSION}")
 
 qt_add_resources(Papiro "syntax_definitions"
@@ -103,14 +103,17 @@ qt_add_resources(Papiro "syntax_definitions"
         resources/syntax/text.syn
 )
 
-# Fluent theme resources
-qt_add_resources(Papiro "fluent_theme"
-    PREFIX "/themes"
-    BASE "resources/themes"
-    FILES
-        resources/themes/fluent.json
-        resources/themes/fluent.qss
-)
+# Fluent theme resources (also embedded in test binaries that use Theme.cpp)
+function(papiro_add_theme_resources target)
+    qt_add_resources(${target} "fluent_theme"
+        PREFIX "/themes"
+        BASE "${CMAKE_CURRENT_SOURCE_DIR}/resources/themes"
+        FILES
+            ${CMAKE_CURRENT_SOURCE_DIR}/resources/themes/fluent.json
+            ${CMAKE_CURRENT_SOURCE_DIR}/resources/themes/fluent.qss
+    )
+endfunction()
+papiro_add_theme_resources(Papiro)
 
 # Icon resources
 qt_add_resources(Papiro "icons"
@@ -164,7 +167,8 @@ if(BUILD_TESTING)
         src/ui/GitBlameView.cpp
         src/ui/Theme.cpp
     )
-    target_link_libraries(test_editor PRIVATE papiro_core Qt6::Widgets Qt6::Test)
+    target_link_libraries(test_editor PRIVATE papiro_core Qt6::Widgets Qt6::Svg Qt6::Test)
+    papiro_add_theme_resources(test_editor)
     add_test(NAME editor COMMAND test_editor)
 
     # Diff dialog: diff algorithm, change navigation and syntax highlighting.
@@ -175,7 +179,8 @@ if(BUILD_TESTING)
         src/editor/SyntaxHighlighter.cpp
         src/ui/Theme.cpp
     )
-    target_link_libraries(test_diffdialog PRIVATE papiro_core Qt6::Widgets Qt6::Test)
+    target_link_libraries(test_diffdialog PRIVATE papiro_core Qt6::Widgets Qt6::Svg Qt6::Test)
+    papiro_add_theme_resources(test_diffdialog)
     add_test(NAME diffdialog COMMAND test_diffdialog)
     set_tests_properties(diffdialog PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
@@ -185,8 +190,15 @@ if(BUILD_TESTING)
         ${PAPIRO_APP_SOURCES}
     )
     target_link_libraries(test_mainwindow PRIVATE papiro_core Qt6::Widgets
-                          Qt6::PrintSupport Qt6::Test)
+                          Qt6::PrintSupport Qt6::Svg Qt6::Test)
+    papiro_add_theme_resources(test_mainwindow)
     add_test(NAME mainwindow COMMAND test_mainwindow)
+
+    # Theme tokens: token lookup, QSS resolution and editor colors.
+    qt_add_executable(test_theme tests/test_theme.cpp src/ui/Theme.cpp)
+    target_link_libraries(test_theme PRIVATE papiro_core Qt6::Widgets Qt6::Svg Qt6::Test)
+    papiro_add_theme_resources(test_theme)
+    add_test(NAME theme COMMAND test_theme)
 
     # Java runner (JDK detection + compile/run) is QtCore-only.
     qt_add_executable(test_java tests/test_java_runner.cpp tests/macro_stub.cpp)
@@ -195,7 +207,7 @@ if(BUILD_TESTING)
 
     file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/test-config)
 
-    set_tests_properties(core editor java PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+    set_tests_properties(core editor java theme PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
     set_tests_properties(mainwindow PROPERTIES ENVIRONMENT
         "QT_QPA_PLATFORM=offscreen;XDG_CONFIG_HOME=${CMAKE_CURRENT_BINARY_DIR}/test-config")
 endif()

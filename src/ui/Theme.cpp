@@ -5,6 +5,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QDir>
+#include <QRegularExpression>
 
 namespace papiro {
 namespace Theme {
@@ -36,8 +37,6 @@ Colors colors(Mode mode)
         result.number = QColor(0xB5, 0xCE, 0xA8);
         result.currentLine = QColor(0x2A, 0x2D, 0x2E);
         result.bracketMatch = QColor(0x3A, 0x3D, 0x41);
-        result.gutterBackground = QColor(0x25, 0x25, 0x26);
-        result.gutterText = QColor(0x85, 0x85, 0x85);
 
         // Completion colors (dark)
         result.completionBackground = QColor(0x2D, 0x2D, 0x30);
@@ -59,8 +58,6 @@ Colors colors(Mode mode)
         result.number = QColor(0x17, 0x50, 0xEB);
         result.currentLine = QColor(0xF5, 0xF7, 0xFA);
         result.bracketMatch = QColor(0xDF, 0xEB, 0xFF);
-        result.gutterBackground = QColor(0xF2, 0xF2, 0xF2);
-        result.gutterText = QColor(0x8A, 0x8A, 0x8A);
 
         // Completion colors (light)
         result.completionBackground = Qt::white;
@@ -76,27 +73,29 @@ Colors colors(Mode mode)
         result.scrollbarHandleHover = QColor(0x99, 0x99, 0x99);
         result.whitespace = QColor(0xC0, 0xC0, 0xC0);
     }
+    result.gutterBackground = tokenColor(mode, QStringLiteral("editor"));
+    result.gutterText = tokenColor(mode, QStringLiteral("gutterText"));
     return result;
 }
 
 QPalette palette(Mode mode)
 {
     QPalette palette;
+    const QColor window = tokenColor(mode, QStringLiteral("chrome"));
+    const QColor base = tokenColor(mode, QStringLiteral("editor"));
+    const QColor text = tokenColor(mode, QStringLiteral("textPrimary"));
+    const QColor disabled = tokenColor(mode, QStringLiteral("textDisabled"));
+    const QColor highlight = tokenColor(mode, QStringLiteral("accentFill"));
     if (mode == Mode::Dark) {
-        const QColor window(0x2D, 0x2D, 0x30);
-        const QColor base(0x1E, 0x1E, 0x1E);
-        const QColor text(0xD4, 0xD4, 0xD4);
-        const QColor disabled(0x7A, 0x7A, 0x7A);
-
         palette.setColor(QPalette::Window, window);
         palette.setColor(QPalette::WindowText, text);
         palette.setColor(QPalette::Base, base);
-        palette.setColor(QPalette::AlternateBase, QColor(0x25, 0x25, 0x26));
+        palette.setColor(QPalette::AlternateBase, tokenColor(mode, QStringLiteral("alternate")));
         palette.setColor(QPalette::Text, text);
-        palette.setColor(QPalette::Button, QColor(0x33, 0x33, 0x37));
+        palette.setColor(QPalette::Button, tokenColor(mode, QStringLiteral("raised")));
         palette.setColor(QPalette::ButtonText, text);
         palette.setColor(QPalette::BrightText, Qt::white);
-        palette.setColor(QPalette::Highlight, QColor(0x26, 0x4F, 0x78));
+        palette.setColor(QPalette::Highlight, highlight);
         palette.setColor(QPalette::HighlightedText, Qt::white);
         palette.setColor(QPalette::ToolTipBase, QColor(0x25, 0x25, 0x26));
         palette.setColor(QPalette::ToolTipText, text);
@@ -106,23 +105,23 @@ QPalette palette(Mode mode)
         palette.setColor(QPalette::Disabled, QPalette::WindowText, disabled);
         palette.setColor(QPalette::Disabled, QPalette::ButtonText, disabled);
     } else {
-        palette.setColor(QPalette::Window, QColor(0xF0, 0xF0, 0xF0));
-        palette.setColor(QPalette::WindowText, Qt::black);
-        palette.setColor(QPalette::Base, Qt::white);
-        palette.setColor(QPalette::AlternateBase, QColor(0xF7, 0xF7, 0xF7));
-        palette.setColor(QPalette::Text, Qt::black);
-        palette.setColor(QPalette::Button, QColor(0xF0, 0xF0, 0xF0));
-        palette.setColor(QPalette::ButtonText, Qt::black);
+        palette.setColor(QPalette::Window, window);
+        palette.setColor(QPalette::WindowText, text);
+        palette.setColor(QPalette::Base, base);
+        palette.setColor(QPalette::AlternateBase, tokenColor(mode, QStringLiteral("alternate")));
+        palette.setColor(QPalette::Text, text);
+        palette.setColor(QPalette::Button, window);
+        palette.setColor(QPalette::ButtonText, text);
         palette.setColor(QPalette::BrightText, Qt::white);
-        palette.setColor(QPalette::Highlight, QColor(0x30, 0x8C, 0xC6));
+        palette.setColor(QPalette::Highlight, highlight);
         palette.setColor(QPalette::HighlightedText, Qt::white);
         palette.setColor(QPalette::ToolTipBase, QColor(0xFF, 0xFF, 0xDC));
         palette.setColor(QPalette::ToolTipText, Qt::black);
         palette.setColor(QPalette::PlaceholderText, QColor(0x80, 0x80, 0x80));
         palette.setColor(QPalette::Link, QColor(0x00, 0x00, 0xFF));
-        palette.setColor(QPalette::Disabled, QPalette::Text, QColor(0x9A, 0x9A, 0x9A));
-        palette.setColor(QPalette::Disabled, QPalette::WindowText, QColor(0x9A, 0x9A, 0x9A));
-        palette.setColor(QPalette::Disabled, QPalette::ButtonText, QColor(0x9A, 0x9A, 0x9A));
+        palette.setColor(QPalette::Disabled, QPalette::Text, disabled);
+        palette.setColor(QPalette::Disabled, QPalette::WindowText, disabled);
+        palette.setColor(QPalette::Disabled, QPalette::ButtonText, disabled);
     }
     return palette;
 }
@@ -166,6 +165,8 @@ QString fluentQSS(Mode mode)
         qss.replace(darkPrefix, QString());
     }
 
+    qss = resolveTokens(qss, mode);
+
     qApp->setProperty("theme", key(mode));
 
     return qss;
@@ -198,6 +199,45 @@ bool loadFluentTokens()
     }
 
     return false;
+}
+
+QColor tokenColor(Mode mode, const QString &name)
+{
+    if (!g_tokensLoaded) {
+        loadFluentTokens();
+    }
+
+    const QJsonValue value = g_fluentTokens.value(key(mode))
+                                 .toObject()
+                                 .value(QStringLiteral("color"))
+                                 .toObject()
+                                 .value(name);
+    if (!value.isString()) {
+        return QColor();
+    }
+    return QColor(value.toString());
+}
+
+QString resolveTokens(const QString &qss, Mode mode)
+{
+    static const QRegularExpression tokenPattern(QStringLiteral("@([A-Za-z][A-Za-z0-9]*)"));
+
+    QString result;
+    result.reserve(qss.size());
+    qsizetype last = 0;
+    auto it = tokenPattern.globalMatch(qss);
+    while (it.hasNext()) {
+        const QRegularExpressionMatch match = it.next();
+        const QColor color = tokenColor(mode, match.captured(1));
+        if (!color.isValid()) {
+            continue;
+        }
+        result += QStringView(qss).mid(last, match.capturedStart() - last);
+        result += color.name(QColor::HexRgb);
+        last = match.capturedEnd();
+    }
+    result += QStringView(qss).mid(last);
+    return result;
 }
 
 QString key(Mode mode)

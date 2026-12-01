@@ -58,6 +58,13 @@ void apply(Mode mode);
 /*! Returns the Fluent QSS stylesheet for the given mode. */
 QString fluentQSS(Mode mode);
 
+/*! Color token `<mode>.color.<name>` from fluent.json; invalid if missing. */
+QColor tokenColor(Mode mode, const QString &name);
+
+/*! Replaces every `@name` in \a qss with the mode's token color (#rrggbb).
+ *  Unknown names are left untouched. */
+QString resolveTokens(const QString &qss, Mode mode);
+
 /*! Loads fluent tokens from JSON resource. */
 bool loadFluentTokens();
 
