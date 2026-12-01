@@ -24,6 +24,13 @@ public:
     void setWindowIcon(const QIcon &icon);
     void setMenuBar(QMenuBar *menuBar);
 
+    /*! True when a press at \a pos (title bar coordinates) should move the
+        window: not over a menu title or a window button. */
+    bool isDragArea(const QPoint &pos) const;
+
+    /*! Re-tints the window control glyphs for the current theme mode. */
+    void refreshIcons();
+
 signals:
     void minimizeRequested();
     void maximizeRequested();
@@ -35,6 +42,8 @@ protected:
     void mouseMoveEvent(QMouseEvent *event) override;
     void mouseReleaseEvent(QMouseEvent *event) override;
     void mouseDoubleClickEvent(QMouseEvent *event) override;
+    void resizeEvent(QResizeEvent *event) override;
+    void changeEvent(QEvent *event) override;
 
 public slots:
     void updateMaximizeButton();
@@ -44,6 +53,7 @@ private:
     void setupUI();
     void setupWindowControls();
     void enableMicaBackdrop();
+    void updateTitleText();
 
     QLabel *m_iconLabel = nullptr;
     QLabel *m_titleLabel = nullptr;
@@ -51,6 +61,9 @@ private:
     QToolButton *m_minimizeButton = nullptr;
     QToolButton *m_maximizeButton = nullptr;
     QToolButton *m_closeButton = nullptr;
+
+    QMenuBar *m_menuBar = nullptr;
+    QString m_fullTitle;
 
     QPoint m_dragStartPos;
     bool m_isDragging = false;

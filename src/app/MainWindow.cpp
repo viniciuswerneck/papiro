@@ -26,6 +26,7 @@
 #include "ui/Theme.h"
 #include "ui/SortLinesDialog.h"
 #include "ui/FluentTitleBar.h"
+#include "ui/FramelessResizer.h"
 
 #include <QAction>
 #include <QActionGroup>
@@ -1245,10 +1246,20 @@ void MainWindow::updateWindowTitle()
     if (!document) {
         setWindowTitle(tr("Papiro") + suffix);
         setWindowModified(false);
-        return;
+    } else {
+        setWindowTitle(tr("%1[*] - Papiro").arg(document->displayName()) + suffix);
+        setWindowModified(document->isModified());
     }
-    setWindowTitle(tr("%1[*] - Papiro").arg(document->displayName()) + suffix);
-    setWindowModified(document->isModified());
+    updateTitleBarText();
+}
+
+void MainWindow::updateTitleBarText()
+{
+    if (!m_fluentTitleBar)
+        return;
+    QString title = windowTitle();
+    title.replace(QStringLiteral("[*]"), isWindowModified() ? QStringLiteral("*") : QString());
+    m_fluentTitleBar->setWindowTitle(title);
 }
 
 void MainWindow::updateStatus()
@@ -2091,6 +2102,8 @@ void MainWindow::openPreferences()
     current.searchRegex = m_searchRegex;
     current.searchWrap = m_searchWrap;
     current.largeFileThresholdMB = m_largeFileThresholdMB;
+    current.useSystemTitleBar =
+        QSettings().value(QStringLiteral("appearance/useSystemTitleBar"), false).toBool();
 
     PreferencesDialog dialog(current, this);
     if (dialog.exec() != QDialog::Accepted)
@@ -2120,6 +2133,9 @@ void MainWindow::applyPreferences(const Preferences &preferences)
         m_restoreSessionAction->setChecked(preferences.restoreSession);
     if (preferences.largeFileThresholdMB != m_largeFileThresholdMB)
         m_largeFileThresholdMB = preferences.largeFileThresholdMB;
+
+    // Read by setupFluentTitleBar() at the next start.
+    QSettings().setValue(QStringLiteral("appearance/useSystemTitleBar"), preferences.useSystemTitleBar);
 
     const QString themeKey = Theme::key(preferences.theme);
     if (themeKey != Theme::key(Theme::mode())) {
@@ -3528,6 +3544,8 @@ void MainWindow::refreshIcons()
                                            : Theme::icon(QStringLiteral("circle")));
     m_stopRecordMacroAction->setIcon(Theme::icon(QStringLiteral("square")));
     m_playMacroAction->setIcon(Theme::icon(QStringLiteral("play")));
+    if (m_fluentTitleBar)
+        m_fluentTitleBar->refreshIcons();
     if (m_branchIconLabel)
         m_branchIconLabel->setPixmap(Theme::icon(QStringLiteral("git-branch"))
                                          .pixmap(QSize(14, 14), devicePixelRatioF()));
@@ -3565,6 +3583,16 @@ void MainWindow::applyFluentStyle()
 
 void MainWindow::setupFluentTitleBar()
 {
+#ifdef Q_OS_LINUX
+    // The preference applies at start: switching window decorations on a
+    // live window is unreliable across compositors.
+    if (QSettings().value(QStringLiteral("appearance/useSystemTitleBar"), false).toBool())
+        return;
+#elif !defined(Q_OS_WIN)
+    // macOS and others keep the native frame and menu bar.
+    return;
+#endif
+
     m_fluentTitleBar = new FluentTitleBar(this);
     m_fluentTitleBar->setWindowTitle(windowTitle());
     m_fluentTitleBar->setWindowIcon(windowIcon());
@@ -3581,12 +3609,22 @@ void MainWindow::setupFluentTitleBar()
     m_fluentTitleBar->setMenuBar(menuBar());
     setMenuWidget(m_fluentTitleBar);
 #else
-    // On Linux/macOS: use native window frame and menu bar
-    // FluentTitleBar is only needed for Windows Mica integration
-    m_fluentTitleBar->hide();
-    m_fluentTitleBar->deleteLater();
-    m_fluentTitleBar = nullptr;
+    // Linux: one row with icon, menu, title and window buttons in a frameless
+    // window. Reparenting the menu bar into the title bar releases it from the
+    // main window layout, so setMenuWidget() does not delete it.
+    m_fluentTitleBar->setMenuBar(menuBar());
+    setMenuWidget(m_fluentTitleBar);
+    setWindowFlag(Qt::FramelessWindowHint, true);
+    new FramelessResizer(this);
+    updateTitleBarText();
 #endif
+}
+
+void MainWindow::changeEvent(QEvent *event)
+{
+    QMainWindow::changeEvent(event);
+    if (event->type() == QEvent::WindowStateChange && m_fluentTitleBar)
+        m_fluentTitleBar->updateMaximizeButton();
 }
 
 void MainWindow::setLanguage(const QString &locale)

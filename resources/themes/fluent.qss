@@ -75,6 +75,60 @@ QTabBar::scroller:hover {
 }
 
 /* ------------------------------------------------------------------------
+   TITLE BAR (Linux one-row frameless title bar)
+   ------------------------------------------------------------------------ */
+papiro--FluentTitleBar {
+    background-color: @chrome;
+    border-bottom: 1px solid @divider;
+}
+
+/* Children (menu container, icon, menu bar) show the bar's own background;
+   the base QWidget rule would otherwise paint them with @editor. */
+papiro--FluentTitleBar QWidget {
+    background: transparent;
+}
+
+papiro--FluentTitleBar QMenuBar {
+    padding: 0;
+    background: transparent;
+}
+
+papiro--FluentTitleBar QLabel#TitleLabel {
+    background: transparent;
+    color: @textSecondary;
+    font-size: 12px;
+}
+
+papiro--FluentTitleBar QLabel#TitleLabel[active="false"] {
+    color: @textDisabled;
+}
+
+papiro--FluentTitleBar QToolButton#MinimizeButton,
+papiro--FluentTitleBar QToolButton#MaximizeButton,
+papiro--FluentTitleBar QToolButton#CloseButton {
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    padding: 0;
+    margin: 0;
+}
+
+papiro--FluentTitleBar QToolButton#MinimizeButton:hover,
+papiro--FluentTitleBar QToolButton#MaximizeButton:hover {
+    background-color: @hover;
+}
+
+papiro--FluentTitleBar QToolButton#MinimizeButton:pressed,
+papiro--FluentTitleBar QToolButton#MaximizeButton:pressed {
+    background-color: @pressed;
+}
+
+papiro--FluentTitleBar QToolButton#CloseButton:hover,
+papiro--FluentTitleBar QToolButton#CloseButton:pressed {
+    background-color: @danger;
+}
+
+/* ------------------------------------------------------------------------
    MENU BAR & MENUS
    ------------------------------------------------------------------------ */
 QMenuBar {

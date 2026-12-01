@@ -55,6 +55,7 @@ protected:
     void dragEnterEvent(QDragEnterEvent *event) override;
     void dropEvent(QDropEvent *event) override;
     bool eventFilter(QObject *watched, QEvent *event) override;
+    void changeEvent(QEvent *event) override;
 
 private slots:
     void openFiles();
@@ -154,6 +155,7 @@ private:
     void applyFluentStyle();
     void refreshIcons();
     void updateBranch();
+    void updateTitleBarText();
     void setupFluentTitleBar();
     void saveSettings();
     void restoreSession();

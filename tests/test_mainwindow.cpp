@@ -2,6 +2,8 @@
 #include "app/MainWindow.h"
 #include "editor/Editor.h"
 #include "ui/FindReplaceDialog.h"
+#include "ui/FluentTitleBar.h"
+#include "ui/FramelessResizer.h"
 #include "ui/PreferencesDialog.h"
 #include "ui/PrintPreviewDialog.h"
 #include "ui/TabCloseButton.h"
@@ -17,6 +19,7 @@
 #include <QFileInfo>
 #include <QLabel>
 #include <QLineEdit>
+#include <QMenuBar>
 #include <QMenu>
 #include <QProcess>
 #include <QPushButton>
@@ -68,6 +71,13 @@ private slots:
     void statusOrder();
     void encodingButtonOpensMenu();
     void branchShownInRepo();
+#ifdef Q_OS_LINUX
+    void linuxUsesCustomTitleBarByDefault();
+    void systemTitleBarPreference();
+    void menuItemIsNotDragArea();
+    void resizerInactiveWhenMaximized();
+    void titleBarFollowsWindowTitle();
+#endif
 
 private:
     QTemporaryDir m_settingsDirectory;
@@ -387,6 +397,10 @@ void TestMainWindow::preferencesDialogRoundTrip()
     auto *wordWrap = dialog.findChild<QCheckBox *>(QStringLiteral("PreferencesWordWrap"));
     auto *matchCase = dialog.findChild<QCheckBox *>(QStringLiteral("PreferencesMatchCase"));
     auto *wholeWord = dialog.findChild<QCheckBox *>(QStringLiteral("PreferencesWholeWord"));
+    auto *systemTitleBar = dialog.findChild<QCheckBox *>(QStringLiteral("PreferencesSystemTitleBar"));
+    QVERIFY(systemTitleBar);
+    QVERIFY(!systemTitleBar->isChecked());
+    systemTitleBar->setChecked(true);
     QVERIFY(theme);
     QVERIFY(language);
     QVERIFY(restore);
@@ -410,6 +424,7 @@ void TestMainWindow::preferencesDialogRoundTrip()
     QVERIFY(result.searchMatchCase);
     QVERIFY(result.searchWholeWord);
     QCOMPARE(result.editorFont.family(), QStringLiteral("Monospace"));
+    QVERIFY(result.useSystemTitleBar);
 }
 
 void TestMainWindow::preferencesApplyToWindow()
@@ -973,6 +988,119 @@ void TestMainWindow::shortTabNameNotElided()
     QVERIFY(shortened.endsWith(QStringLiteral(".txt")));
     QCOMPARE(bar->tabToolTip(1), QDir::toNativeSeparators(directory.filePath(longName)));
 }
+
+#ifdef Q_OS_LINUX
+static FluentTitleBar *titleBarOf(MainWindow &window)
+{
+    // setMenuWidget() deletes the previous menu widget later; flush that so a
+    // menu bar wrongly scheduled for deletion is really gone.
+    QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+    return qobject_cast<FluentTitleBar *>(window.menuWidget());
+}
+
+void TestMainWindow::linuxUsesCustomTitleBarByDefault()
+{
+    MainWindow window;
+    window.resize(1000, 600);
+    window.show();
+    FluentTitleBar *titleBar = titleBarOf(window);
+    QVERIFY(titleBar);
+    auto *menuBar = titleBar->findChild<QMenuBar *>();
+    QVERIFY(menuBar);
+    QVERIFY(menuBar->actions().size() >= 8);
+    QVERIFY(window.windowFlags() & Qt::FramelessWindowHint);
+    QCOMPARE(titleBar->height(), 32);
+
+    // The bar is painted with the chrome layer color (same as the toolbar),
+    // including the menu area.
+    QVERIFY(QTest::qWaitForWindowExposed(&window));
+    const QImage image = titleBar->grab().toImage();
+    const QColor chrome = Theme::tokenColor(Theme::mode(), QStringLiteral("chrome"));
+    const QRect fileRect = menuBar->actionGeometry(menuBar->actions().first());
+    const QPoint inMenuGap = menuBar->mapTo(titleBar, QPoint(fileRect.left() + 1, fileRect.top() + 1));
+    for (const QPoint &point : {QPoint(2, 2), inMenuGap}) {
+        const QColor pixel = image.pixelColor(point * image.devicePixelRatio());
+        QVERIFY2(qAbs(pixel.red() - chrome.red()) <= 2 && qAbs(pixel.green() - chrome.green()) <= 2
+                     && qAbs(pixel.blue() - chrome.blue()) <= 2,
+                 qPrintable(QStringLiteral("%1,%2: %3 vs %4").arg(point.x()).arg(point.y())
+                                .arg(pixel.name(), chrome.name())));
+    }
+}
+
+void TestMainWindow::systemTitleBarPreference()
+{
+    QSettings().setValue(QStringLiteral("appearance/useSystemTitleBar"), true);
+    MainWindow window;
+    window.show();
+    QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+    auto *menuBar = qobject_cast<QMenuBar *>(window.menuWidget());
+    QVERIFY(menuBar);
+    QVERIFY(menuBar->actions().size() >= 8);
+    QVERIFY(!(window.windowFlags() & Qt::FramelessWindowHint));
+}
+
+void TestMainWindow::menuItemIsNotDragArea()
+{
+    MainWindow window;
+    window.resize(1200, 600);
+    window.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&window));
+    FluentTitleBar *titleBar = titleBarOf(window);
+    QVERIFY(titleBar);
+    auto *menuBar = titleBar->findChild<QMenuBar *>();
+    QVERIFY(menuBar);
+    const QList<QAction *> actions = menuBar->actions();
+    const QRect fileRect = menuBar->actionGeometry(actions.first());
+    const QPoint onFile = menuBar->mapTo(titleBar, fileRect.center());
+    QVERIFY(!titleBar->isDragArea(onFile));
+
+    const QRect lastRect = menuBar->actionGeometry(actions.last());
+    const int menuEnd = menuBar->mapTo(titleBar, lastRect.topRight()).x();
+    auto *title = titleBar->findChild<QLabel *>(QStringLiteral("TitleLabel"));
+    QVERIFY(title);
+    const int titleStart = title->mapTo(titleBar, QPoint(0, 0)).x();
+    const int textLeft = titleStart + (title->width() - title->fontMetrics().horizontalAdvance(title->text())) / 2;
+    QVERIFY2(textLeft - menuEnd > 8, qPrintable(QStringLiteral("%1 %2").arg(menuEnd).arg(textLeft)));
+    QVERIFY(titleBar->isDragArea(QPoint((menuEnd + textLeft) / 2, titleBar->height() / 2)));
+
+    auto *close = titleBar->findChild<QToolButton *>(QStringLiteral("CloseButton"));
+    QVERIFY(close);
+    QVERIFY(!titleBar->isDragArea(close->mapTo(titleBar, close->rect().center())));
+}
+
+void TestMainWindow::resizerInactiveWhenMaximized()
+{
+    QWidget window;
+    window.setWindowFlag(Qt::FramelessWindowHint);
+    window.resize(400, 300);
+    window.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&window));
+    FramelessResizer resizer(&window);
+    QCOMPARE(resizer.edgesAt(QPoint(1, 1)), Qt::Edges(Qt::TopEdge | Qt::LeftEdge));
+    QCOMPARE(resizer.edgesAt(QPoint(398, 150)), Qt::Edges(Qt::RightEdge));
+    QCOMPARE(resizer.edgesAt(QPoint(200, 150)), Qt::Edges());
+    window.showMaximized();
+    QTRY_VERIFY(window.isMaximized());
+    QCOMPARE(resizer.edgesAt(QPoint(1, 1)), Qt::Edges());
+}
+
+void TestMainWindow::titleBarFollowsWindowTitle()
+{
+    MainWindow window;
+    window.show();
+    FluentTitleBar *titleBar = titleBarOf(window);
+    QVERIFY(titleBar);
+    auto *title = titleBar->findChild<QLabel *>(QStringLiteral("TitleLabel"));
+    QVERIFY(title);
+    window.newDocument();
+    auto *tabs = window.findChild<QTabWidget *>();
+    auto *document = qobject_cast<Document *>(tabs->currentWidget());
+    QVERIFY(title->toolTip().contains(document->displayName()));
+    QVERIFY(!title->toolTip().contains(QStringLiteral("[*]")));
+    document->editor()->insertPlainText(QStringLiteral("x"));
+    QVERIFY(title->toolTip().contains(QLatin1Char('*')));
+}
+#endif
 
 QTEST_MAIN(TestMainWindow)
 
